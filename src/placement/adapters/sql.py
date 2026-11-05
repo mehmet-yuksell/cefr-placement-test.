@@ -21,6 +21,7 @@ import json
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import cast
 
 from sqlalchemy import (
@@ -42,6 +43,7 @@ from sqlalchemy import (
     create_engine,
     event,
     func,
+    make_url,
     select,
     text,
     update,
@@ -157,6 +159,9 @@ def make_engine(url: str, *, echo: bool = False, pool_size: int = 5) -> Engine:
     """Create an engine with the per-dialect settings described in the module docstring."""
     if url.startswith("sqlite"):
         in_memory = url in ("sqlite://", "sqlite:///:memory:")
+        database = make_url(url).database
+        if not in_memory and database:
+            Path(database).parent.mkdir(parents=True, exist_ok=True)
         engine = create_engine(
             url,
             echo=echo,

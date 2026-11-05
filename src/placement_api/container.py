@@ -1,0 +1,82 @@
+"""Composition root: builds the adapters and services from :class:`Settings`."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sqlalchemy import Engine
+
+from placement.adapters.migrations import upgrade_database
+from placement.adapters.sql import SqlSessionRepository, make_engine
+from placement.adapters.tokens import JwtTokenCodec
+from placement.bank import load_bank
+from placement.repositories import AbstractItemRepository, BankItemRepository
+from placement.security import derive_key, load_or_create_key, parse_key
+from placement.services import (
+    AdminService,
+    Clock,
+    SeedPolicy,
+    SystemClock,
+    TestService,
+    TestSettings,
+)
+from placement_api.metrics import PrometheusTelemetry
+from placement_api.ratelimit import SlidingWindowLimiter
+from placement_api.settings import Settings
+
+
+@dataclass
+class Container:
+    settings: Settings
+    engine: Engine
+    sessions: SqlSessionRepository
+    items: AbstractItemRepository
+    tests: TestService
+    admin: AdminService
+    telemetry: PrometheusTelemetry
+    limiter: SlidingWindowLimiter
+
+    def close(self) -> None:
+        self.engine.dispose()
+
+
+def master_key(settings: Settings) -> bytes:
+    if settings.secret_key is not None:
+        return parse_key(settings.secret_key.get_secret_value())
+    return load_or_create_key(settings.key_file)
+
+
+def build_container(
+    settings: Settings, *, items: AbstractItemRepository | None = None, clock: Clock | None = None
+) -> Container:
+    engine = make_engine(settings.database_url, pool_size=settings.database_pool_size)
+    if settings.auto_migrate:
+        upgrade_database(engine)
+    sessions = SqlSessionRepository(engine)
+    items = items or BankItemRepository(load_bank())
+    key = master_key(settings)
+    tokens = JwtTokenCodec(derive_key(key, "tokens"))
+    telemetry = PrometheusTelemetry()
+    tests = TestService(
+        sessions,
+        items,
+        tokens,
+        hash_key=key,
+        clock=clock or SystemClock(),
+        seeds=SeedPolicy(base=settings.seed),
+        telemetry=telemetry,
+        settings=TestSettings(
+            session_idle_ttl=settings.session_idle_ttl,
+            token_ttl=settings.token_ttl,
+            allow_fixed_mode=settings.allow_fixed_mode,
+        ),
+    )
+    admin = AdminService(
+        sessions,
+        items,
+        tokens,
+        password=settings.admin_password.get_secret_value() if settings.admin_password else None,
+        token_ttl_s=settings.admin_token_ttl_minutes * 60,
+    )
+    return Container(settings, engine, sessions, items, tests, admin, telemetry,
+                     SlidingWindowLimiter(limit=settings.rate_limit_per_minute))

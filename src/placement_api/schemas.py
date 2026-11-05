@@ -1,0 +1,366 @@
+"""Request and response models (Pydantic v2).
+
+Requests are strict (no type coercion) and reject unknown fields. Responses
+are built from the application layer's dataclasses by the ``from_*``
+constructors, never from ORM objects, so the wire format is explicit.
+No response ever contains an answer key for an item that is still open.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from placement.config import CEFR_LEVELS, CUT_SCORES, SCALED_THETA_RANGE
+from placement.i18n import level_group, t
+from placement.models import Result
+from placement.report import ResultCard
+from placement.services import QuestionView, ResultBundle, SessionSnapshot
+from placement.services.presentation import UNSURE_OPTION_ID
+
+Lang = Literal["tr", "en"]
+Mode = Literal["adaptive", "fixed"]
+Status = Literal["in_progress", "completed", "abandoned", "timeout"]
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+class OutModel(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+# ---- requests ------------------------------------------------------------------------------
+
+
+class StartRequest(StrictModel):
+    email: str = Field(min_length=3, max_length=254)
+    mode: Mode = "adaptive"
+    resume: bool = False
+    force_new: bool = False
+    resume_token: str | None = Field(default=None, max_length=4096)
+
+
+class AnswerRequest(StrictModel):
+    position: int = Field(ge=0, le=500)
+    item_id: str = Field(min_length=1, max_length=64)
+    option_id: str = Field(min_length=1, max_length=64)
+    response_time_ms: int = Field(ge=0, le=86_400_000)
+    confirm_stage_end: bool = False
+
+
+class FinishRequest(StrictModel):
+    abandon: bool = False
+
+
+class AdminLoginRequest(StrictModel):
+    password: str = Field(min_length=1, max_length=1024)
+
+
+# ---- session ---------------------------------------------------------------------------------
+
+
+class PositionOut(OutModel):
+    position: int
+    item_id: str
+    stage: int
+    answered: bool
+    editable: bool
+
+
+class SessionOut(OutModel):
+    session_id: str
+    attempt_no: int
+    mode: Mode
+    status: Status
+    version: int
+    length: int
+    stage_sizes: list[int]
+    answered: int
+    current_position: int | None
+    current_item_id: str | None
+    current_stage: int
+    editable_from: int
+    editable_to: int = Field(description="Exclusive end of the editable range of positions.")
+    positions: list[PositionOut]
+    time_spent_s: float
+    started_at: datetime
+    idle_expires_at: datetime
+    finished: bool
+    stage_completed: int | None = Field(default=None, description="Set when this request just completed a part.")
+
+    @classmethod
+    def from_snapshot(cls, s: SessionSnapshot) -> SessionOut:
+        r = s.record
+        return cls(
+            session_id=r.session_id,
+            attempt_no=r.attempt_no,
+            mode=r.mode,
+            status=r.status,
+            version=r.version,
+            length=r.test_length,
+            stage_sizes=list(s.state.stage_sizes),
+            answered=s.answered,
+            current_position=s.answered if s.current_item_id is not None else None,
+            current_item_id=s.current_item_id,
+            current_stage=s.current_stage,
+            editable_from=s.editable.start if len(s.editable) else s.answered,
+            editable_to=s.editable.stop if len(s.editable) else s.answered,
+            positions=[PositionOut(position=p.position, item_id=p.item_id, stage=p.stage, answered=p.answered,
+                                   editable=p.editable) for p in s.served],
+            time_spent_s=s.time_spent_s,
+            started_at=r.started_at,
+            idle_expires_at=s.idle_expires_at,
+            finished=s.finished,
+            stage_completed=s.stage_completed,
+        )
+
+
+class StartResponse(OutModel):
+    token: str
+    token_expires_at: datetime
+    resumed: bool
+    session: SessionOut
+
+
+# ---- question ----------------------------------------------------------------------------------
+
+
+class StemPartOut(OutModel):
+    kind: Literal["text", "segment", "gap"]
+    text: str
+
+
+class OptionOut(OutModel):
+    id: str
+    text: str
+
+
+class PassageOut(OutModel):
+    id: str
+    title: str
+    paragraphs: list[str]
+
+
+class QuestionOut(OutModel):
+    item_id: str
+    position: int
+    stage: int
+    type: str
+    instruction: str
+    stem: list[StemPartOut]
+    passage: PassageOut | None
+    options: list[OptionOut]
+    unsure_option_id: str = UNSURE_OPTION_ID
+    selected_option_id: str | None
+    editable: bool
+    is_current: bool
+
+    @classmethod
+    def from_view(cls, q: QuestionView) -> QuestionOut:
+        return cls(
+            item_id=q.item_id,
+            position=q.position,
+            stage=q.stage,
+            type=q.type,
+            instruction=q.instruction,
+            stem=[StemPartOut(kind=p.kind, text=p.text) for p in q.stem],
+            passage=PassageOut(id=q.passage.id, title=q.passage.title, paragraphs=list(q.passage.paragraphs))
+            if q.passage else None,
+            options=[OptionOut(id=o.id, text=o.text) for o in q.options],
+            selected_option_id=q.selected_option_id,
+            editable=q.editable,
+            is_current=q.is_current,
+        )
+
+
+# ---- result ------------------------------------------------------------------------------------
+
+
+class DomainScoreOut(OutModel):
+    domain: str
+    label: str
+    n_items: int
+    n_correct: int
+    percent_correct: float
+    theta: float | None
+    se: float | None
+    level: str | None
+    suppressed: bool
+
+
+class ScaleOut(OutModel):
+    """Positions on the A1-C2 scale as percentages of its width (theta clipped to the display range)."""
+
+    position_pct: float
+    se_low_pct: float
+    se_high_pct: float
+    cut_scores: list[float]
+    levels: list[str]
+
+
+class ResultOut(OutModel):
+    level: str
+    level_group: str
+    theta: float
+    se: float
+    scaled_score: int
+    level_probabilities: dict[str, float]
+    borderline_with: str | None
+    complete: bool
+    n_answered: int
+    domain_scores: list[DomainScoreOut]
+    scale: ScaleOut
+
+
+class MissedItemOut(OutModel):
+    item_id: str
+    passage_title: str | None
+    question: str
+    chosen: str
+    correct: str
+    explanation: str
+
+
+class CardOut(OutModel):
+    lang: Lang
+    level: str
+    headline: str
+    scaled_score: str
+    can_do: list[str]
+    confidence: list[str]
+    subskills: list[str]
+    subskill_note: str
+    strengths: list[str]
+    focus: list[str]
+    tags_note: str
+    action_plan: list[str]
+    missed: list[MissedItemOut]
+    notices: list[str]
+    disclaimer: str
+
+
+class ResultResponse(OutModel):
+    session_id: str
+    status: Status
+    answered: int
+    n_correct: int
+    min_items: int
+    time_spent_s: float
+    has_result: bool
+    result: ResultOut | None
+    card: CardOut | None
+
+    @classmethod
+    def from_bundle(cls, b: ResultBundle, lang: Lang) -> ResultResponse:
+        return cls(
+            session_id=b.record.session_id,
+            status=b.record.status,
+            answered=b.answered,
+            n_correct=b.n_correct,
+            min_items=b.min_items,
+            time_spent_s=b.time_spent_s,
+            has_result=b.result is not None,
+            result=_result_out(b.result, lang) if b.result else None,
+            card=_card_out(b.card) if b.card else None,
+        )
+
+
+def theta_to_percent(theta: float) -> float:
+    low, high = SCALED_THETA_RANGE
+    return round(100 * (max(low, min(high, theta)) - low) / (high - low), 2)
+
+
+def _result_out(r: Result, lang: Lang) -> ResultOut:
+    return ResultOut(
+        level=r.level,
+        level_group=level_group(r.level, lang),
+        theta=r.theta,
+        se=r.se,
+        scaled_score=r.scaled_score,
+        level_probabilities=dict(r.level_probabilities),
+        borderline_with=r.borderline_with,
+        complete=r.complete,
+        n_answered=r.n_answered,
+        domain_scores=[
+            DomainScoreOut(domain=d.domain, label=t(f"domain_{d.domain}", lang), n_items=d.n_items,
+                           n_correct=d.n_correct, percent_correct=round(d.percent_correct, 1), theta=d.theta,
+                           se=d.se, level=d.level, suppressed=d.suppressed)
+            for d in r.domain_scores.values()
+        ],
+        scale=ScaleOut(
+            position_pct=theta_to_percent(r.theta),
+            se_low_pct=theta_to_percent(r.theta - r.se),
+            se_high_pct=theta_to_percent(r.theta + r.se),
+            cut_scores=list(CUT_SCORES),
+            levels=list(CEFR_LEVELS),
+        ),
+    )
+
+
+def _card_out(c: ResultCard) -> CardOut:
+    lang: Lang = "en" if c.lang == "en" else "tr"
+    return CardOut(
+        lang=lang, level=c.level, headline=c.headline, scaled_score=c.scaled_score, can_do=list(c.can_do),
+        confidence=list(c.confidence), subskills=list(c.subskills), subskill_note=c.subskill_note,
+        strengths=list(c.strengths), focus=list(c.focus), tags_note=c.tags_note, action_plan=list(c.action_plan),
+        missed=[MissedItemOut(item_id=m.item_id, passage_title=m.passage_title, question=m.question, chosen=m.chosen,
+                              correct=m.correct, explanation=m.explanation) for m in c.missed],
+        notices=list(c.notices), disclaimer=c.disclaimer,
+    )
+
+
+# ---- admin and meta ----------------------------------------------------------------------------
+
+
+class TokenResponse(OutModel):
+    token: str
+    token_expires_at: datetime
+
+
+class AdminSessionOut(OutModel):
+    session_id: str
+    user_hash_prefix: str
+    attempt_no: int
+    mode: str
+    status: Status
+    started_at: datetime
+    completed_at: datetime | None
+    level: str | None
+    scaled_score: int | None
+
+
+class AdminSessionsResponse(OutModel):
+    total: int
+    limit: int
+    offset: int
+    sessions: list[AdminSessionOut]
+
+
+class ExposureOut(OutModel):
+    item_id: str
+    count: int
+    rate: float | None
+
+
+class MetaResponse(OutModel):
+    test_length: int
+    stage_sizes: list[int]
+    min_items_for_result: int
+    languages: list[Lang]
+    default_language: Lang
+    fixed_mode_available: bool
+    admin_enabled: bool
+    session_idle_ttl_s: int
+
+
+class HealthResponse(OutModel):
+    status: Literal["ok"]
+
+
+class ReadinessResponse(OutModel):
+    status: Literal["ready", "not_ready"]
+    checks: dict[str, str]

@@ -44,6 +44,7 @@ placement = ["fonts/*.ttf", "fonts/LICENSE_DEJAVU", "adapters/migrations/*.mako"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -7,3 +7,5 @@ Records are immutable once accepted; a later record supersedes an earlier one in
 |---|---|---|
 | [0001](0001-hexagonal-core-and-stateless-replay.md) | Hexagonal layering; sessions rebuilt from stored answers on every request | Accepted |
 | [0002](0002-sql-persistence-and-optimistic-locking.md) | SQLAlchemy Core + Alembic, SQLite or PostgreSQL, optimistic locking | Accepted |
+| [0003](0003-http-api-contract-and-session-tokens.md) | REST contract, RFC 7807 problems, revocable JWT session tokens | Accepted |
+| [0004](0004-observability.md) | structlog JSON logs, Prometheus metrics, liveness/readiness probes | Accepted |
