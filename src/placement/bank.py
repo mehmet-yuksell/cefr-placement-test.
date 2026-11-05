@@ -406,7 +406,7 @@ def validate_raw(raw: RawBank) -> list[Issue]:
     if any(n > 1 for n in passage_texts.values()):
         issues.append(Issue("passages.json", "duplicate passage text"))
 
-    seen_ids: set[str] = set()
+    seen_ids: set[object] = set()
     stems: dict[str, str] = {}
     valid_records = []
     passage_sizes: Counter[str] = Counter()
@@ -422,8 +422,8 @@ def validate_raw(raw: RawBank) -> list[Issue]:
         valid_records.append(record)
         identity = stem_identity(record)
         if identity in stems:
-            issues.append(Issue(item_id, f"duplicate stem (same as {stems[identity]})"))
-        stems.setdefault(identity, item_id)
+            issues.append(Issue(str(item_id), f"duplicate stem (same as {stems[identity]})"))
+        stems.setdefault(identity, str(item_id))
         if record["passage_id"]:
             passage_sizes[record["passage_id"]] += 1
 

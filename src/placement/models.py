@@ -17,7 +17,7 @@ ItemType = Literal["cloze", "error_id", "reading", "lexical_pragmatic"]
 Domain = Literal["grammar", "vocabulary", "reading"]
 ItemStatus = Literal["provisional", "calibrated", "retired"]
 SessionMode = Literal["adaptive", "fixed"]
-SessionStatus = Literal["in_progress", "completed", "abandoned"]
+SessionStatus = Literal["in_progress", "completed", "abandoned", "timeout"]
 
 # Stored as the chosen option when the test-taker answers "I'm not sure";
 # it never matches a key, so it is scored as incorrect.

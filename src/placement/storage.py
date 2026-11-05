@@ -43,7 +43,7 @@ BUSY_TIMEOUT_MS = 5000
 F = TypeVar("F", bound=Callable[..., Any])
 
 
-def _locked(func: F) -> F:
+def _locked[F: Callable[..., Any]](func: F) -> F:
     @wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         with _DB_LOCK:

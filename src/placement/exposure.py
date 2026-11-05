@@ -15,11 +15,8 @@ import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import median
-from typing import TypeVar
 
 from placement.config import RANDOMESQUE_N
-
-T = TypeVar("T")
 
 
 def unseen(ids: Iterable[str], seen: Mapping[str, int]) -> list[str]:
@@ -45,7 +42,7 @@ def oldest_seen(ids: Iterable[str], seen: Mapping[str, int]) -> list[str]:
     return [i for i in seen_ids if seen[i] == oldest]
 
 
-def randomesque(
+def randomesque[T](
     candidates: Sequence[T],
     distance: Callable[[T], float],
     key: Callable[[T], str],

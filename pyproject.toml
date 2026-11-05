@@ -4,17 +4,62 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "placement"
-version = "0.1.0"
-description = "CEFR-aligned English placement test (MVP): item bank, adaptive engine, scoring and result card."
-requires-python = ">=3.11"
-dependencies = []
+version = "0.2.0"
+description = "CEFR-aligned English placement test: adaptive engine, scoring and an HTTP API."
+requires-python = ">=3.12"
+# Runtime dependencies of the domain, the application services and the API.
+dependencies = [
+    "fastapi>=0.160,<1",
+    "uvicorn[standard]>=0.50",
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.10,<3",
+    "sqlalchemy>=2.0.40,<2.2",
+    "alembic>=1.16,<2",
+    "psycopg[binary]>=3.2,<4",
+    "pyjwt>=2.10,<3",
+    "structlog>=25",
+    "prometheus-client>=0.21",
+    "fpdf2>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "httpx>=0.28",
+    "ruff>=0.6",
+    "mypy>=1.15",
+    "pypdf>=4",
+]
+
+[project.scripts]
+placement-api = "placement_api.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-placement = ["fonts/*.ttf", "fonts/LICENSE_DEJAVU"]
+placement = ["fonts/*.ttf", "fonts/LICENSE_DEJAVU", "adapters/migrations/*.mako", "adapters/migrations/versions/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["placement", "placement_api"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+disallow_any_explicit = false
+
+[[tool.mypy.overrides]]
+# Alembic revision files are executed by Alembic, not imported by the application.
+module = ["placement.adapters.migrations.versions.*"]
+ignore_errors = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

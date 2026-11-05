@@ -8,9 +8,6 @@ proportional apportionment, so a 40-item variant needs no code changes.
 from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
-from typing import TypeVar
-
-K = TypeVar("K", bound=Hashable)
 
 CEFR_LEVELS: tuple[str, ...] = ("A1", "A2", "B1", "B2", "C1", "C2")
 
@@ -108,7 +105,7 @@ SKILL_TAGS: dict[str, tuple[str, ...]] = {
 }
 
 
-def apportion(total: int, weights: Mapping[K, float]) -> dict[K, int]:
+def apportion[K: Hashable](total: int, weights: Mapping[K, float]) -> dict[K, int]:
     """Split ``total`` into integers proportional to ``weights``.
 
     Uses the largest-remainder method. Ties go to the key that comes first in

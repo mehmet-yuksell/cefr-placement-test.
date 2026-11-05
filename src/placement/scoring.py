@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from placement.config import (
     BORDERLINE_SE_FACTOR,
@@ -34,7 +35,7 @@ from placement.config import (
     THETA_GRID_MIN,
     THETA_GRID_POINTS,
 )
-from placement.models import DomainScore, Result, TagScore
+from placement.models import CefrLevel, Domain, DomainScore, Result, TagScore
 
 GRID: tuple[float, ...] = tuple(
     THETA_GRID_MIN + i * (THETA_GRID_MAX - THETA_GRID_MIN) / (THETA_GRID_POINTS - 1)
@@ -176,9 +177,11 @@ def domain_scores(responses: Sequence[ScoredResponse]) -> dict[str, DomainScore]
         if len(subset) >= SUBSCORE_MIN_ITEMS:
             est = eap(subset)
             level = most_likely_level(level_probabilities(est.posterior))
-            scores[domain] = DomainScore(domain, len(subset), n_correct, est.theta, est.se, level)
+            scores[domain] = DomainScore(
+                cast(Domain, domain), len(subset), n_correct, est.theta, est.se, cast(CefrLevel, level)
+            )
         else:
-            scores[domain] = DomainScore(domain, len(subset), n_correct, None, None, None)
+            scores[domain] = DomainScore(cast(Domain, domain), len(subset), n_correct, None, None, None)
     return scores
 
 
@@ -248,10 +251,10 @@ def score_responses(responses: Sequence[ScoredResponse], complete: bool) -> Resu
     return Result(
         theta=est.theta,
         se=est.se,
-        level=level,
+        level=cast(CefrLevel, level),
         scaled_score=scaled_score(est.theta),
         level_probabilities=probs,
-        borderline_with=borderline_with(est.theta, est.se, level),
+        borderline_with=cast("CefrLevel | None", borderline_with(est.theta, est.se, level)),
         n_answered=len(responses),
         complete=complete,
         domain_scores=domain_scores(responses),

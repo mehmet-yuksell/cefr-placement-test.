@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from placement.config import CEFR_LEVELS, SUBSCORE_MIN_ITEMS
 from placement.i18n import can_do, level_group, t, tag_advice, tag_name
-from placement.models import UNSURE, Item, Result
+from placement.models import UNSURE, Item, Result, TagScore
 from placement.scoring import DOMAINS, strengths_and_focus
 
 MIN_PROBABILITY_SHOWN = 0.05
@@ -126,7 +126,7 @@ def build_card(
     """
     strengths, focus = strengths_and_focus(result.tag_scores)
 
-    def tag_line(score) -> str:
+    def tag_line(score: TagScore) -> str:
         return t("tag_row", lang, tag=tag_name(score.tag, lang), n=score.n_items)
 
     titles = passage_titles or {}
