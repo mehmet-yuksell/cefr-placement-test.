@@ -352,6 +352,19 @@ def test_fixed_mode_is_hidden_unless_allowed(api, tmp_path, clock):
         assert client.post("/api/test/start", json={"email": EMAIL, "mode": "fixed"}).status_code == 201
 
 
+def test_client_ip_reads_forwarded_for_from_the_trusted_end(tmp_path, clock):
+    container = build_container(make_settings(tmp_path, rate_limit_per_minute=1, proxy_hops=1), clock=clock)
+    with TestClient(create_app(container=container)) as client:
+        def start_from(header: str) -> int:
+            return client.post("/api/test/start", json={"email": "u@x.io", "force_new": True},
+                               headers={"X-Forwarded-For": header}).status_code
+
+        assert start_from("1.1.1.1, 10.0.0.1") == 201
+        # A forged left-most entry does not give a fresh budget: the trusted (right-most) hop is the same.
+        assert start_from("9.9.9.9, 10.0.0.1") == 429
+        assert start_from("10.0.0.2") == 201
+
+
 def test_start_is_rate_limited_per_client(tmp_path, clock):
     container = build_container(make_settings(tmp_path, rate_limit_per_minute=3), clock=clock)
     with TestClient(create_app(container=container)) as client:

@@ -46,8 +46,7 @@ def _serve(settings: Settings, args: argparse.Namespace) -> int:
         host=args.host,
         port=args.port,
         workers=1,
-        proxy_headers=settings.trust_proxy_headers,
-        forwarded_allow_ips="*" if settings.trust_proxy_headers else None,
+        proxy_headers=False,  # client addresses are resolved by placement_api.deps.client_ip
         log_config=None,
         access_log=False,
         timeout_graceful_shutdown=20,

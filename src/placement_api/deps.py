@@ -71,12 +71,17 @@ def expected_version(if_match: Annotated[str | None, Header()] = None) -> int | 
 
 
 def client_ip(request: Request, container: ContainerDep) -> str:
-    """The client address; the first X-Forwarded-For hop only when the proxy is trusted."""
-    if container.settings.trust_proxy_headers:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+    """The client address as seen by the outermost trusted proxy.
+
+    Entries left of the trusted hops can be forged by the client, so the
+    address is read from the right: with ``proxy_hops = n`` it is the n-th
+    X-Forwarded-For entry from the end.
+    """
+    hops = container.settings.proxy_hops
+    if hops:
+        entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",") if e.strip()]
+        if len(entries) >= hops:
+            return entries[-hops]
     return request.client.host if request.client else "unknown"
 
 

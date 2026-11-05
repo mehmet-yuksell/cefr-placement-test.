@@ -1,0 +1,1921 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Placement Test API",
+    "summary": "CEFR-aligned adaptive English placement test",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Liveness: the process is up",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Readiness: database reachable and item bank loaded",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "tags": [
+          "operations",
+          "meta"
+        ],
+        "summary": "Public test configuration",
+        "operationId": "meta_api_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/start": {
+      "post": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Start a new test, or resume the unfinished one",
+        "operationId": "start_api_test_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Resumed an unfinished test"
+          },
+          "409": {
+            "description": "An unfinished test exists (code resumable-session-exists) and neither resume nor force_new was requested; the problem says how far it got and whether it can be resumed"
+          },
+          "403": {
+            "description": "Resuming is only possible from the browser that started the test"
+          },
+          "429": {
+            "description": "Too many attempts from this address"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/session/{session_id}": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Session state and navigation rules",
+        "operationId": "get_session_api_test_session__session_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/question/{item_id}": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "An item served in this session",
+        "operationId": "get_question_api_test_question__item_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/answer": {
+      "post": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Answer the current item, or change an answer within the current part",
+        "operationId": "answer_api_test_answer_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Locked or unreached position, stage confirmation required, or a concurrent change"
+          },
+          "412": {
+            "description": "If-Match does not match the session version"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/finish": {
+      "post": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Close the test (abandon=true to stop early)",
+        "operationId": "finish_api_test_finish_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/test/result/{session_id}": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Scored result and result card",
+        "operationId": "get_result_api_test_result__session_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of the result card",
+              "default": "tr",
+              "title": "Lang"
+            },
+            "description": "Language of the result card"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/result/{session_id}/pdf": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Result card as PDF",
+        "operationId": "get_result_pdf_api_test_result__session_id__pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of the result card",
+              "default": "tr",
+              "title": "Lang"
+            },
+            "description": "Language of the result card"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test/result/{session_id}/markdown": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "Result card as Markdown",
+        "operationId": "get_result_markdown_api_test_result__session_id__markdown_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of the result card",
+              "default": "tr",
+              "title": "Lang"
+            },
+            "description": "Language of the result card"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/markdown": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/login": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Exchange the admin password for a short-lived token",
+        "operationId": "login_api_admin_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sessions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sessions",
+        "operationId": "sessions_api_admin_sessions_get",
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/exposure": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Exposure",
+        "operationId": "exposure_api_admin_exposure_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExposureOut"
+                  },
+                  "type": "array",
+                  "title": "Response Exposure Api Admin Exposure Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/export/sessions.csv": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Export Sessions",
+        "operationId": "export_sessions_api_admin_export_sessions_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ]
+      }
+    },
+    "/api/admin/export/responses.csv": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Export Responses",
+        "operationId": "export_responses_api_admin_export_responses_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminLoginRequest": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AdminLoginRequest"
+      },
+      "AdminSessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "user_hash_prefix": {
+            "type": "string",
+            "title": "User Hash Prefix"
+          },
+          "attempt_no": {
+            "type": "integer",
+            "title": "Attempt No"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "abandoned",
+              "timeout"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "scaled_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scaled Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "user_hash_prefix",
+          "attempt_no",
+          "mode",
+          "status",
+          "started_at",
+          "completed_at",
+          "level",
+          "scaled_score"
+        ],
+        "title": "AdminSessionOut"
+      },
+      "AdminSessionsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSessionOut"
+            },
+            "type": "array",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "sessions"
+        ],
+        "title": "AdminSessionsResponse"
+      },
+      "AnswerRequest": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Position"
+          },
+          "item_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "option_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Option Id"
+          },
+          "response_time_ms": {
+            "type": "integer",
+            "maximum": 86400000.0,
+            "minimum": 0.0,
+            "title": "Response Time Ms"
+          },
+          "confirm_stage_end": {
+            "type": "boolean",
+            "title": "Confirm Stage End",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "item_id",
+          "option_id",
+          "response_time_ms"
+        ],
+        "title": "AnswerRequest"
+      },
+      "CardOut": {
+        "properties": {
+          "lang": {
+            "type": "string",
+            "enum": [
+              "tr",
+              "en"
+            ],
+            "title": "Lang"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "scaled_score": {
+            "type": "string",
+            "title": "Scaled Score"
+          },
+          "can_do": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can Do"
+          },
+          "confidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Confidence"
+          },
+          "subskills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Subskills"
+          },
+          "subskill_note": {
+            "type": "string",
+            "title": "Subskill Note"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "focus": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Focus"
+          },
+          "tags_note": {
+            "type": "string",
+            "title": "Tags Note"
+          },
+          "action_plan": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Action Plan"
+          },
+          "missed": {
+            "items": {
+              "$ref": "#/components/schemas/MissedItemOut"
+            },
+            "type": "array",
+            "title": "Missed"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lang",
+          "level",
+          "headline",
+          "scaled_score",
+          "can_do",
+          "confidence",
+          "subskills",
+          "subskill_note",
+          "strengths",
+          "focus",
+          "tags_note",
+          "action_plan",
+          "missed",
+          "notices",
+          "disclaimer"
+        ],
+        "title": "CardOut"
+      },
+      "DomainScoreOut": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "n_items": {
+            "type": "integer",
+            "title": "N Items"
+          },
+          "n_correct": {
+            "type": "integer",
+            "title": "N Correct"
+          },
+          "percent_correct": {
+            "type": "number",
+            "title": "Percent Correct"
+          },
+          "theta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theta"
+          },
+          "se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "label",
+          "n_items",
+          "n_correct",
+          "percent_correct",
+          "theta",
+          "se",
+          "level",
+          "suppressed"
+        ],
+        "title": "DomainScoreOut"
+      },
+      "ExposureOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "count",
+          "rate"
+        ],
+        "title": "ExposureOut"
+      },
+      "FinishRequest": {
+        "properties": {
+          "abandon": {
+            "type": "boolean",
+            "title": "Abandon",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FinishRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse"
+      },
+      "MetaResponse": {
+        "properties": {
+          "test_length": {
+            "type": "integer",
+            "title": "Test Length"
+          },
+          "stage_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Stage Sizes"
+          },
+          "min_items_for_result": {
+            "type": "integer",
+            "title": "Min Items For Result"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "tr",
+                "en"
+              ]
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "default_language": {
+            "type": "string",
+            "enum": [
+              "tr",
+              "en"
+            ],
+            "title": "Default Language"
+          },
+          "fixed_mode_available": {
+            "type": "boolean",
+            "title": "Fixed Mode Available"
+          },
+          "admin_enabled": {
+            "type": "boolean",
+            "title": "Admin Enabled"
+          },
+          "session_idle_ttl_s": {
+            "type": "integer",
+            "title": "Session Idle Ttl S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "test_length",
+          "stage_sizes",
+          "min_items_for_result",
+          "languages",
+          "default_language",
+          "fixed_mode_available",
+          "admin_enabled",
+          "session_idle_ttl_s"
+        ],
+        "title": "MetaResponse"
+      },
+      "MissedItemOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "passage_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Title"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "chosen": {
+            "type": "string",
+            "title": "Chosen"
+          },
+          "correct": {
+            "type": "string",
+            "title": "Correct"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "passage_title",
+          "question",
+          "chosen",
+          "correct",
+          "explanation"
+        ],
+        "title": "MissedItemOut"
+      },
+      "OptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "OptionOut"
+      },
+      "PassageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paragraphs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "paragraphs"
+        ],
+        "title": "PassageOut"
+      },
+      "PositionOut": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "stage": {
+            "type": "integer",
+            "title": "Stage"
+          },
+          "answered": {
+            "type": "boolean",
+            "title": "Answered"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "item_id",
+          "stage",
+          "answered",
+          "editable"
+        ],
+        "title": "PositionOut"
+      },
+      "QuestionOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "stage": {
+            "type": "integer",
+            "title": "Stage"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Instruction"
+          },
+          "stem": {
+            "items": {
+              "$ref": "#/components/schemas/StemPartOut"
+            },
+            "type": "array",
+            "title": "Stem"
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOut"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "unsure_option_id": {
+            "type": "string",
+            "title": "Unsure Option Id",
+            "default": "unsure"
+          },
+          "selected_option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Option Id"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "position",
+          "stage",
+          "type",
+          "instruction",
+          "stem",
+          "passage",
+          "options",
+          "selected_option_id",
+          "editable",
+          "is_current"
+        ],
+        "title": "QuestionOut"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status"
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessResponse"
+      },
+      "ResultOut": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "level_group": {
+            "type": "string",
+            "title": "Level Group"
+          },
+          "theta": {
+            "type": "number",
+            "title": "Theta"
+          },
+          "se": {
+            "type": "number",
+            "title": "Se"
+          },
+          "scaled_score": {
+            "type": "integer",
+            "title": "Scaled Score"
+          },
+          "level_probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Level Probabilities"
+          },
+          "borderline_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borderline With"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "n_answered": {
+            "type": "integer",
+            "title": "N Answered"
+          },
+          "domain_scores": {
+            "items": {
+              "$ref": "#/components/schemas/DomainScoreOut"
+            },
+            "type": "array",
+            "title": "Domain Scores"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/ScaleOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "level_group",
+          "theta",
+          "se",
+          "scaled_score",
+          "level_probabilities",
+          "borderline_with",
+          "complete",
+          "n_answered",
+          "domain_scores",
+          "scale"
+        ],
+        "title": "ResultOut"
+      },
+      "ResultResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "abandoned",
+              "timeout"
+            ],
+            "title": "Status"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "n_correct": {
+            "type": "integer",
+            "title": "N Correct"
+          },
+          "min_items": {
+            "type": "integer",
+            "title": "Min Items"
+          },
+          "time_spent_s": {
+            "type": "number",
+            "title": "Time Spent S"
+          },
+          "has_result": {
+            "type": "boolean",
+            "title": "Has Result"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "status",
+          "answered",
+          "n_correct",
+          "min_items",
+          "time_spent_s",
+          "has_result",
+          "result",
+          "card"
+        ],
+        "title": "ResultResponse"
+      },
+      "ScaleOut": {
+        "properties": {
+          "position_pct": {
+            "type": "number",
+            "title": "Position Pct"
+          },
+          "se_low_pct": {
+            "type": "number",
+            "title": "Se Low Pct"
+          },
+          "se_high_pct": {
+            "type": "number",
+            "title": "Se High Pct"
+          },
+          "cut_scores": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Cut Scores"
+          },
+          "levels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Levels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_pct",
+          "se_low_pct",
+          "se_high_pct",
+          "cut_scores",
+          "levels"
+        ],
+        "title": "ScaleOut",
+        "description": "Positions on the A1-C2 scale as percentages of its width (theta clipped to the display range)."
+      },
+      "SessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "attempt_no": {
+            "type": "integer",
+            "title": "Attempt No"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "adaptive",
+              "fixed"
+            ],
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "abandoned",
+              "timeout"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "length": {
+            "type": "integer",
+            "title": "Length"
+          },
+          "stage_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Stage Sizes"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "current_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Position"
+          },
+          "current_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Item Id"
+          },
+          "current_stage": {
+            "type": "integer",
+            "title": "Current Stage"
+          },
+          "editable_from": {
+            "type": "integer",
+            "title": "Editable From"
+          },
+          "editable_to": {
+            "type": "integer",
+            "title": "Editable To",
+            "description": "Exclusive end of the editable range of positions."
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "time_spent_s": {
+            "type": "number",
+            "title": "Time Spent S"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "idle_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Idle Expires At"
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished"
+          },
+          "stage_completed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Completed",
+            "description": "Set when this request just completed a part."
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "attempt_no",
+          "mode",
+          "status",
+          "version",
+          "length",
+          "stage_sizes",
+          "answered",
+          "current_position",
+          "current_item_id",
+          "current_stage",
+          "editable_from",
+          "editable_to",
+          "positions",
+          "time_spent_s",
+          "started_at",
+          "idle_expires_at",
+          "finished"
+        ],
+        "title": "SessionOut"
+      },
+      "StartRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "adaptive",
+              "fixed"
+            ],
+            "title": "Mode",
+            "default": "adaptive"
+          },
+          "resume": {
+            "type": "boolean",
+            "title": "Resume",
+            "default": false
+          },
+          "force_new": {
+            "type": "boolean",
+            "title": "Force New",
+            "default": false
+          },
+          "resume_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StartRequest"
+      },
+      "StartResponse": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "token_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Token Expires At"
+          },
+          "resumed": {
+            "type": "boolean",
+            "title": "Resumed"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "token_expires_at",
+          "resumed",
+          "session"
+        ],
+        "title": "StartResponse"
+      },
+      "StemPartOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "segment",
+              "gap"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "StemPartOut"
+      },
+      "TokenResponse": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "token_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Token Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "token_expires_at"
+        ],
+        "title": "TokenResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Session token from POST /api/test/start",
+        "scheme": "bearer"
+      },
+      "AdminBearer": {
+        "type": "http",
+        "description": "Token from POST /api/admin/login",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

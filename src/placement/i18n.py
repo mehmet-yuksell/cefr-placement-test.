@@ -589,6 +589,76 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
 for _lang, _table in _WEB_STRINGS.items():
     STRINGS[_lang].update(_table)
 
+# Strings used only by the web frontend (errors, dialogs, admin paging).
+_APP_STRINGS: dict[str, dict[str, str]] = {
+    "tr": {
+        "loading": "Yükleniyor…",
+        "saving": "Kaydediliyor…",
+        "skip_link": "İçeriğe geç",
+        "language_switch": "Dil seçimi",
+        "retry_button": "Tekrar dene",
+        "home_button": "Ana sayfaya dön",
+        "cancel_button": "Vazgeç",
+        "close_button": "Kapat",
+        "copy_button": "Kopyala",
+        "copied": "Kopyalandı",
+        "confirm_stage_title": "Bölümü bitir",
+        "confirm_test_title": "Testi bitir",
+        "quit_confirm_title": "Testi şimdi bitirmek istiyor musunuz?",
+        "quit_confirm_button": "Evet, bitir",
+        "err_generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+        "err_network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+        "err_session_expired": "Uzun süre işlem yapılmadığı için test kapandı. Yeni bir test başlatabilirsiniz.",
+        "err_session_lost": "Bu tarayıcıda devam eden bir test bulunamadı.",
+        "err_rate_limited": "Çok fazla deneme yapıldı. Lütfen {s} saniye sonra tekrar deneyin.",
+        "err_conflict": "Test başka bir sekmede değişti; güncel hâli yüklendi.",
+        "err_locked": "Bu soru kilitlendi: bölümü bitti.",
+        "err_result_missing": "Bu sonuç bulunamadı ya da bu tarayıcıdan görüntülenemiyor.",
+        "admin_logout": "Çıkış yap",
+        "admin_prev": "Önceki",
+        "admin_next": "Sonraki",
+        "admin_page": "{start}–{end} / {total}",
+        "status_in_progress": "Devam ediyor",
+        "status_completed": "Tamamlandı",
+        "status_abandoned": "Yarıda bırakıldı",
+        "status_timeout": "Süresi doldu",
+    },
+    "en": {
+        "loading": "Loading…",
+        "saving": "Saving…",
+        "skip_link": "Skip to content",
+        "language_switch": "Language",
+        "retry_button": "Try again",
+        "home_button": "Back to the home page",
+        "cancel_button": "Cancel",
+        "close_button": "Close",
+        "copy_button": "Copy",
+        "copied": "Copied",
+        "confirm_stage_title": "Finish this part",
+        "confirm_test_title": "Finish the test",
+        "quit_confirm_title": "Finish the test now?",
+        "quit_confirm_button": "Yes, finish",
+        "err_generic": "Something went wrong. Please try again.",
+        "err_network": "The server could not be reached. Check your connection and try again.",
+        "err_session_expired": "The test was closed after a long period without activity. You can start a new one.",
+        "err_session_lost": "No test in progress was found in this browser.",
+        "err_rate_limited": "Too many attempts. Please try again in {s} seconds.",
+        "err_conflict": "The test changed in another tab; the current state has been loaded.",
+        "err_locked": "This question is locked: its part has ended.",
+        "err_result_missing": "This result was not found or cannot be viewed from this browser.",
+        "admin_logout": "Sign out",
+        "admin_prev": "Previous",
+        "admin_next": "Next",
+        "admin_page": "{start}–{end} of {total}",
+        "status_in_progress": "In progress",
+        "status_completed": "Completed",
+        "status_abandoned": "Abandoned",
+        "status_timeout": "Timed out",
+    },
+}
+for _lang, _table in _APP_STRINGS.items():
+    STRINGS[_lang].update(_table)
+
 # Original one-line summaries of each level for the landing page.
 CEFR_SHORT: dict[str, dict[str, str]] = {
     "tr": {

@@ -42,7 +42,9 @@ class Settings(BaseSettings):
 
     # HTTP.
     cors_origins: list[str] = Field(default_factory=list)
-    trust_proxy_headers: bool = False
+    # Number of trusted reverse proxies in front of the API (each appends one X-Forwarded-For entry).
+    # 0 ignores the header; 1 means "the address the nearest proxy saw", and so on.
+    proxy_hops: int = Field(default=0, ge=0, le=5)
     rate_limit_per_minute: int = Field(default=30, ge=0)
     metrics_enabled: bool = True
 
