@@ -152,3 +152,24 @@ Judgement calls made without asking, each with a one-line reason. Newest last.
 - Fixed form is hidden unless `PLACEMENT_ALLOW_FIXED=1`. Tests that need it set the variable; the persona tool never used it.
 - CI: GitHub Actions on Python 3.11 and 3.12 runs `pip install -r requirements-dev.txt`, `ruff check .`, `python tools/validate_bank.py` and `pytest`. It was not run on GitHub here (no push, per instructions).
 - The Dockerfile has not been built yet. `docker build` failed because the Docker Desktop engine was not running on this machine, and starting it was left to the owner. It still needs one `docker build` / `docker run` check.
+
+## Architecture refactor: FastAPI + Next.js (2026-11-05)
+
+The architectural decisions are ADRs in `docs/adr/` (0001-0007). Judgement calls that touch behaviour:
+
+- The psychometric core (engine, scoring, bank rules, cut scores, borderline factor) is unchanged; only type
+  annotations were added so `mypy --strict` passes. Reason: the brief forbids changing it, and the simulation and
+  persona outputs are byte-identical before and after (ADR 0006).
+- A selection the user has not yet sent is now kept when they navigate away and back. The Streamlit version
+  dropped it. Reason: losing input on navigation is a usability defect, and nothing is stored until «Next», so
+  scoring cannot change.
+- The part-end confirmation is enforced by the server (409 `stage-confirmation-required`). Reason: a part's answers
+  lock afterwards, so the rule must not depend on a well-behaved client.
+- Idle tests close after 2 hours as `timeout`, a new status. Reason: tokens and resumable state must not live
+  forever; a timed-out test still counts for exposure, and a partial result is shown from 10 answers, as with
+  `abandoned`.
+- Option ids are opaque, session-bound hashes, not indexes. Reason: indexes into the stored option order would
+  reveal the key of items whose key is listed first in the bank.
+- The resume token moved from the URL (`?resume=`) to a signed, expiring JWT kept in `localStorage`, stored on the
+  server as a hash of its id and rotated on every resume. Reason: URLs leak through history, logs and sharing; the
+  rotation revokes stolen copies.

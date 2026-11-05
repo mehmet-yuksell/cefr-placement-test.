@@ -53,7 +53,7 @@ def build_container(
     if settings.auto_migrate:
         upgrade_database(engine)
     sessions = SqlSessionRepository(engine)
-    items = items or BankItemRepository(load_bank())
+    items = items or BankItemRepository(load_bank(settings.item_bank_dir))
     key = master_key(settings)
     tokens = JwtTokenCodec(derive_key(key, "tokens"))
     telemetry = PrometheusTelemetry()

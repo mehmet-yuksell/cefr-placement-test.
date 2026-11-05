@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(DATA_DIR / 'placement.db').as_posix()}"
     database_pool_size: int = Field(default=5, ge=1, le=100)
     auto_migrate: bool = False
+    # The validated item bank (JSON files). Containers set this explicitly.
+    item_bank_dir: Path = DATA_DIR / "item_bank"
 
     # Secrets. Multi-instance deployments must set PLACEMENT_SECRET_KEY (64+ hex characters) on every replica;
     # otherwise a key file is created on first use (single node only).

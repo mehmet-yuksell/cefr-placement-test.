@@ -42,7 +42,8 @@ def env(tmp_path, real_bank):
         repo, BankItemRepository(real_bank), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
         seeds=SeedPolicy(base=42), telemetry=NullTelemetry(), settings=TestSettings(),
     )
-    return service, repo, clock, real_bank
+    yield service, repo, clock, real_bank
+    engine.dispose()
 
 
 def option_for(service, record, bank, item_id, *, correct: bool) -> str:

@@ -1,0 +1,71 @@
+# Local stack: PostgreSQL + migrations + API + web.   docker compose up --build   ->   http://localhost:3000
+#
+# The defaults below are for local development only. For any shared deployment set at least
+# PLACEMENT_SECRET_KEY (64+ hex characters, the same on every API replica), POSTGRES_PASSWORD and
+# PLACEMENT_ENVIRONMENT=production, e.g. in a .env file next to this one (see .env.example).
+name: placement
+
+x-api-env: &api-env
+  PLACEMENT_ENVIRONMENT: ${PLACEMENT_ENVIRONMENT:-development}
+  PLACEMENT_DATABASE_URL: postgresql+psycopg://placement:${POSTGRES_PASSWORD:-placement}@db:5432/placement
+  PLACEMENT_SECRET_KEY: ${PLACEMENT_SECRET_KEY:-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff}
+  PLACEMENT_ADMIN_PASSWORD: ${PLACEMENT_ADMIN_PASSWORD:-}
+  PLACEMENT_LOG_JSON: "true"
+  # The web container is the only client of the API and appends one X-Forwarded-For hop.
+  PLACEMENT_PROXY_HOPS: "1"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: placement
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placement}
+      POSTGRES_DB: placement
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U placement -d placement"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    image: placement-api:local
+    command: ["placement-api", "migrate"]
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: placement-api:local
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2).status == 200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: placement-web:local
+    environment:
+      API_ORIGIN: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

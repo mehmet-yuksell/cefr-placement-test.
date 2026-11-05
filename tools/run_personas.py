@@ -1,33 +1,35 @@
-"""Scripted run-through of the real Streamlit app with three personas.
+"""Scripted run-through of the real HTTP API with three personas.
 
 Usage:
-    python tools/run_personas.py [--lang en|tr] [--out FILE]
+    python tools/run_personas.py [--lang en|tr] [--out FILE] [--base-url URL]
 
 Each persona answers like a simulated learner with a fixed true ability
 (A2-like theta = -1.5, B2-like 0.5, C1-like 1.5): an item is answered
-correctly with the 3PL probability for that ability, using a fixed seed. The
-app is driven through Streamlit's AppTest harness, so every screen, widget
-and database write in ``app.py`` is exercised. The result cards are printed
-(or written to a file). Data goes to a temporary database.
+correctly with the 3PL probability for that ability, using a fixed seed.
+Every request goes through the API exactly as the web frontend sends it
+(start, question, answer with part confirmation, result card as Markdown).
+
+Without ``--base-url`` the API runs in process on a temporary SQLite database
+with ``PLACEMENT_SEED`` fixed, so the output is reproducible; with it, a running
+deployment is exercised (its own seed applies).
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import random
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
+import httpx
 
 from placement.bank import load_bank
-from placement.report import build_card, to_markdown
 from placement.scoring import p_correct
 
-ROOT = Path(__file__).resolve().parents[1]
 PERSONAS = (("A2-like", -1.5), ("B2-like", 0.5), ("C1-like", 1.5))
 
 
@@ -42,33 +44,50 @@ class PersonaRun:
     markdown: str
 
 
-def run_persona(name: str, theta: float, lang: str, seed: int = 7, timeout: float = 30) -> PersonaRun:
-    """Drive app.py through a full test for one persona and return its card."""
+def run_persona(client: httpx.Client, name: str, theta: float, lang: str, seed: int) -> PersonaRun:
+    """Take a full test for one persona through the API and return its card."""
     bank = load_bank()
     rng = random.Random(f"{seed}:{name}")
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=timeout)
-    at.run()
-    at.radio(key="lang").set_value(lang).run()
-    at.text_input(key="email").input(f"{name.lower()}@example.org")
-    at.button(key="start").click().run()
-    while at.session_state["phase"] == "test":
-        item = bank.get(at.session_state["shown_item"])
+    started = client.post("/api/test/start", json={"email": f"{name.lower()}@example.org", "force_new": True})
+    started.raise_for_status()
+    token = started.json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    session = started.json()["session"]
+    while not session["finished"]:
+        item = bank.get(session["current_item_id"])
+        question = client.get(f"/api/test/question/{item.id}", headers=headers).json()
         correct = rng.random() < p_correct(theta, item.difficulty_b, item.discrimination_a, item.guessing_c)
         choice = item.correct_answer if correct else rng.choice(list(item.distractors))
-        radio = next(r for r in at.radio if r.key and r.key.endswith(item.id))
-        radio.set_value(choice).run()
-        at.button(key="next").click().run()
-        if at.exception:
-            raise RuntimeError(at.exception[0].message)
+        option_id = next(o["id"] for o in question["options"] if o["text"] == choice)
+        response = client.post(
+            "/api/test/answer",
+            headers=headers,
+            json={"position": session["answered"], "item_id": item.id, "option_id": option_id,
+                  "response_time_ms": 5000, "confirm_stage_end": True},
+        )
+        response.raise_for_status()
+        session = response.json()
+    sid = session["session_id"]
+    result = client.get(f"/api/test/result/{sid}", params={"lang": lang}, headers=headers).json()
+    markdown = client.get(f"/api/test/result/{sid}/markdown", params={"lang": lang}, headers=headers)
+    markdown.raise_for_status()
+    return PersonaRun(name, theta, result["result"]["level"], result["answered"], markdown.text)
 
-    result = at.session_state["result"]
-    state = at.session_state["engine"]
-    answers = [(bank.get(i), chosen) for i, chosen in at.session_state["answered"]]
-    card = build_card(
-        result, answers, lang=lang, test_length=state.length, flags=state.flags,
-        passage_titles={p.id: p.title for p in bank.passages},
+
+@contextmanager
+def in_process_client(seed: int) -> Iterator[httpx.Client]:
+    from fastapi.testclient import TestClient
+
+    from placement_api.app import create_app
+    from placement_api.settings import Settings
+
+    tmp = Path(tempfile.mkdtemp(prefix="placement-run-"))
+    settings = Settings(
+        database_url=f"sqlite:///{(tmp / 'run.db').as_posix()}", auto_migrate=True, secret_key="5a" * 32,
+        seed=seed, expiry_sweep_seconds=0, rate_limit_per_minute=0, log_level="WARNING",
     )
-    return PersonaRun(name, theta, result.level, result.n_answered, to_markdown(card))
+    with TestClient(create_app(settings)) as client:
+        yield client
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,25 +95,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lang", choices=("en", "tr"), default="en")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--seed", type=int, default=42, help="base seed for the app and the personas")
+    parser.add_argument("--seed", type=int, default=42, help="base seed for the API and the personas")
+    parser.add_argument("--base-url", help="exercise a running deployment instead of an in-process API")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    tmp = Path(tempfile.mkdtemp(prefix="placement-run-"))
-    os.environ["PLACEMENT_DB"] = str(tmp / "run.db")
-    os.environ["PLACEMENT_KEY"] = str(tmp / "run.key")
-    os.environ["PLACEMENT_SEED"] = str(args.seed)
-
+    context = httpx.Client(base_url=args.base_url, timeout=30) if args.base_url else in_process_client(args.seed)
     chunks = []
-    for name, theta in PERSONAS:
-        run = run_persona(name, theta, args.lang, seed=args.seed)
-        summary = f"{run.name}: true theta {run.theta:+.1f} -> headline {run.level} ({run.n_answered} answers)"
-        print(summary)
-        chunks.append(f"<!-- {summary} -->\n{run.markdown}")
+    with context as client:
+        for name, theta in PERSONAS:
+            run = run_persona(client, name, theta, args.lang, seed=args.seed)
+            summary = f"{run.name}: true theta {run.theta:+.1f} -> headline {run.level} ({run.n_answered} answers)"
+            print(summary)
+            chunks.append(f"<!-- {summary} -->\n{run.markdown}")
     text = "\n\n---\n\n".join(chunks)
     if args.out:
-        args.out.write_text(text, encoding="utf-8")
+        args.out.write_bytes(text.encode("utf-8"))
     else:
         print(text)
     return 0

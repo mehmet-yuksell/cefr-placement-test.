@@ -67,4 +67,3 @@ attempt 3: mean repeated items 0.0, examinees with any repeat 0%
 
 GATE within-one-level >= 95% (ideal): 99.1% -> PASS
 exact agreement 62.5% vs oracle ceiling 63.9%
-exit28=0

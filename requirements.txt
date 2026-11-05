@@ -1,3 +1,1 @@
 -e .
-# Legacy Streamlit UI (removed in phase 4 of the API refactor)
-streamlit>=1.66

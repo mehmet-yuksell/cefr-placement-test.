@@ -49,16 +49,20 @@ def _sqlite_repo(path: str) -> SqlSessionRepository:
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
-def repo(request: pytest.FixtureRequest, tmp_path) -> SqlSessionRepository:
+def repo(request: pytest.FixtureRequest, tmp_path):
     if request.param == "sqlite":
-        return _sqlite_repo(str(tmp_path / "t.db"))
+        repo = _sqlite_repo(str(tmp_path / "t.db"))
+        yield repo
+        repo.engine.dispose()
+        return
     url = postgres_url()
     if url is None:
         pytest.skip("PLACEMENT_TEST_DATABASE_URL is not set")
     engine = make_engine(url)
     reset_postgres(engine)
     upgrade_database(engine)
-    return SqlSessionRepository(engine)
+    yield SqlSessionRepository(engine)
+    engine.dispose()
 
 
 def test_session_lifecycle(repo):
