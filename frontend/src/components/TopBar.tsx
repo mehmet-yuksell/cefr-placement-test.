@@ -45,5 +45,10 @@ export function TopBar() {
 
 export function Footer() {
   const { t } = useI18n();
-  return <footer className="mt-12 border-t border-line pt-5 text-center text-sm text-muted">{t("footer")}</footer>;
+  return (
+    <footer className="mt-12 border-t border-line pt-5 text-center text-sm text-muted">
+      <p>{t("footer")}</p>
+      <p className="mt-1 text-xs">{t("footer_credit")}</p>
+    </footer>
+  );
 }
