@@ -49,6 +49,7 @@ RESPONSE_COLUMNS = (
     "chosen_option",
     "is_correct",
     "response_time_s",
+    "first_response_time_s",
     "changes",
     "answered_at",
 )
@@ -153,6 +154,7 @@ class AdminService:
                 a.chosen_option,
                 int(a.is_correct),
                 a.response_time_s,
+                a.first_response_time_s,
                 a.changes,
                 _iso(a.answered_at),
             )

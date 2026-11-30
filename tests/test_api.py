@@ -192,6 +192,7 @@ def test_full_test_through_the_api(api):
     sid = session["session_id"]
     result = api.get(f"/api/test/result/{sid}?lang=en", headers=auth(token)).json()
     assert result["has_result"] and result["result"]["complete"] and result["card"]["lang"] == "en"
+    assert result["effort"]["mode"] == "off" and result["effort"]["low_effort"] is False
     assert result["answered"] == TEST_LENGTH and 0 <= result["result"]["scale"]["position_pct"] <= 100
     assert {d["domain"] for d in result["result"]["domain_scores"]} == {"grammar", "vocabulary", "reading"}
     stored = api.container.sessions.get(sid)

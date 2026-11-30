@@ -396,6 +396,27 @@ export interface components {
             /** Suppressed */
             suppressed: boolean;
         };
+        /**
+         * EffortOut
+         * @description Rapid-guess summary. ``low_effort`` is only ever true in the "flag" and "exclude" modes.
+         */
+        EffortOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "flag" | "exclude";
+            /** N Responses */
+            n_responses: number;
+            /** N Rapid */
+            n_rapid: number;
+            /** N Unknown */
+            n_unknown: number;
+            /** Share */
+            share: number;
+            /** Low Effort */
+            low_effort: boolean;
+        };
         /** ExposureOut */
         ExposureOut: {
             /** Item Id */
@@ -580,6 +601,7 @@ export interface components {
             has_result: boolean;
             result: components["schemas"]["ResultOut"] | null;
             card: components["schemas"]["CardOut"] | null;
+            effort: components["schemas"]["EffortOut"] | null;
         };
         /**
          * ScaleOut

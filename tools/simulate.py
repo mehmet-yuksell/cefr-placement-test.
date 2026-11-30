@@ -21,6 +21,7 @@ agreement in the ideal scenario is below 95%.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import sys
 from collections import Counter
@@ -34,13 +35,17 @@ from placement.config import (
     CEFR_LEVELS,
     DEFAULT_GUESSING,
     INFO_PEAK_OFFSET,
+    RAPID_GUESS_THRESHOLDS_S,
     TEST_LENGTH,
 )
 from placement.exposure import summarise_exposure
 from placement.scoring import (
+    RAPID_GUESS_MODES,
     ScoredResponse,
     borderline_with,
     eap,
+    effort_summary,
+    is_rapid_guess,
     level_for_theta,
     level_probabilities,
     most_likely_level,
@@ -191,6 +196,91 @@ def simulate_retakes(
     return [(mean(r), sum(1 for x in r if x) / len(r)) for r in repeats]
 
 
+# Rapid-guess study: response-time model (assumptions, not data).
+# Engaged answers take threshold x LogNormal(median 3, sigma 0.5), so about 1.4% of them fall under the threshold
+# (false positives). A disengaged examinee rapid-guesses a share of items: correct with probability c = 0.25,
+# in 0.3 s to 0.9 x threshold. Everyone else answers by the 3PL model.
+ENGAGED_TIME_MEDIAN = 3.0
+ENGAGED_TIME_SIGMA = 0.5
+
+
+def simulate_rapid_guess_study(
+    bank: ItemBank,
+    thetas: list[float],
+    true_params: dict[str, tuple[float, float, float]],
+    rng: random.Random,
+    *,
+    length: int,
+    disengaged_share: float,
+    rapid_item_share: float,
+) -> tuple[dict[tuple[str, str], ScenarioStats], dict[str, Counter[str]]]:
+    """Score the same simulated tests in every rapid-guess mode, separately for engaged and disengaged examinees.
+
+    Routing between stages uses all answers, as in production; only the final score is effort-moderated.
+    Returns stats per (mode, group) and, per group, how many examinees each mode flags as low effort.
+    """
+    stats = {(mode, group): ScenarioStats(f"{mode}/{group}") for mode in RAPID_GUESS_MODES for group in GROUPS}
+    flagged: dict[str, Counter[str]] = {group: Counter() for group in GROUPS}
+    for index, theta in enumerate(thetas):
+        disengaged = rng.random() < disengaged_share
+        group = "disengaged" if disengaged else "engaged"
+        state = engine.new_test(bank, seed=index, mode="adaptive", length=length)
+        markers: list[bool | None] = []
+        while (item := engine.current_item(state, bank)) is not None:
+            threshold = RAPID_GUESS_THRESHOLDS_S[item.type]
+            if disengaged and rng.random() < rapid_item_share:
+                correct = rng.random() < DEFAULT_GUESSING
+                seconds = rng.uniform(0.3, 0.9 * threshold)
+            else:
+                correct = rng.random() < answer_probability(theta, true_params[item.id])
+                seconds = threshold * rng.lognormvariate(math.log(ENGAGED_TIME_MEDIAN), ENGAGED_TIME_SIGMA)
+            markers.append(is_rapid_guess(item.type, seconds))
+            engine.record_answer(state, bank, item.id, correct)
+        responses = engine.scored_responses(state, bank)
+        for mode in RAPID_GUESS_MODES:
+            summary = effort_summary(markers, mode)
+            flagged[group][mode] += summary.low_effort
+            kept = (
+                [r for r, fast in zip(responses, markers, strict=True) if not fast] if mode == "exclude" else responses
+            )
+            stats[(mode, group)].add(theta, kept)
+    return stats, flagged
+
+
+GROUPS = ("engaged", "disengaged")
+
+
+def format_rapid_guess_study(
+    stats: dict[tuple[str, str], ScenarioStats],
+    flagged: dict[str, Counter[str]],
+    *,
+    disengaged_share: float,
+    rapid_item_share: float,
+) -> list[str]:
+    def rmse(s: ScenarioStats) -> float:
+        return math.sqrt(sum(e * e for e in s.errors) / s.n) if s.n else 0.0
+
+    def bias(s: ScenarioStats) -> float:
+        return sum(s.errors) / s.n if s.n else 0.0
+
+    lines = [
+        (
+            f"## rapid-guess study: {disengaged_share:.0%} of examinees disengaged, each rapid-guessing "
+            f"{rapid_item_share:.0%} of items"
+        ),
+        "group       mode      n     exact  within-1   RMSE    bias   flagged low effort",
+    ]
+    for group in GROUPS:
+        for mode in RAPID_GUESS_MODES:
+            s = stats[(mode, group)]
+            low = flagged[group][mode] / s.n if s.n else 0.0
+            lines.append(
+                f"{group:<10}  {mode:<7}  {s.n:>5}  {s.agreement(0):>6.1%}  {s.agreement(1):>8.1%}  "
+                f"{rmse(s):>5.3f}  {bias(s):>+6.3f}   {low:>6.1%}"
+            )
+    return lines
+
+
 def format_stats(stats: ScenarioStats) -> list[str]:
     """Human-readable lines for one scenario."""
     lines = [
@@ -248,6 +338,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--routing", default="", help="routing-stage level weights to try, e.g. A1:1,A2:2,B1:2,B2:3,C1:1,C2:1"
     )
+    parser.add_argument(
+        "--rapid-guess-study",
+        action="store_true",
+        help="only run the rapid-guess comparison of the off/flag/exclude modes",
+    )
+    parser.add_argument("--disengaged-share", type=float, default=0.2)
+    parser.add_argument("--rapid-item-share", type=float, default=0.4)
     args = parser.parse_args(argv)
     routing = parse_routing(args.routing)
     if hasattr(sys.stdout, "reconfigure"):
@@ -261,6 +358,30 @@ def main(argv: list[str] | None = None) -> int:
         i.id: (master.uniform(0.7, 1.4), i.difficulty_b + master.uniform(-0.5, 0.5), DEFAULT_GUESSING)
         for i in bank.items
     }
+
+    if args.rapid_guess_study:
+        study, flagged = simulate_rapid_guess_study(
+            bank,
+            thetas,
+            nominal,
+            random.Random(f"{args.seed}:rapid"),
+            length=args.length,
+            disengaged_share=args.disengaged_share,
+            rapid_item_share=args.rapid_item_share,
+        )
+        print(
+            f"# Rapid-guess study: n={args.n}, seed={args.seed}, length={args.length}, true theta ~ "
+            f"N(0, {args.theta_sd}), thresholds {RAPID_GUESS_THRESHOLDS_S}"
+        )
+        print("Simulated response times (see ENGAGED_TIME_* in tools/simulate.py); not real-world evidence.\n")
+        print(
+            "\n".join(
+                format_rapid_guess_study(
+                    study, flagged, disengaged_share=args.disengaged_share, rapid_item_share=args.rapid_item_share
+                )
+            )
+        )
+        return 0
 
     ideal = simulate_bank_scenario(
         "ideal", bank, thetas, nominal, random.Random(f"{args.seed}:ideal"), args.mode, args.length, routing

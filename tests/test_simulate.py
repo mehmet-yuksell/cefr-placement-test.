@@ -45,3 +45,27 @@ def test_simulation_reports_factor_table_and_routing(capsys):
     assert "routing weights:" in out
     assert "borderline factor comparison" in out
     assert out.count("0.50 ") >= 1 and "0.30 " in out
+
+
+def test_rapid_guess_study_recovers_disengaged_examinees_without_hurting_engaged_ones():
+    import random
+
+    from placement.bank import load_bank
+    from tools.simulate import simulate_rapid_guess_study
+
+    bank = load_bank()
+    rng = random.Random(5)
+    thetas = [rng.gauss(0, 1.2) for _ in range(160)]
+    params = {i.id: (i.discrimination_a, i.difficulty_b, i.guessing_c) for i in bank.items}
+    stats, flagged = simulate_rapid_guess_study(
+        bank, thetas, params, random.Random(9), length=28, disengaged_share=0.5, rapid_item_share=0.4
+    )
+
+    def abs_bias(mode: str, group: str) -> float:
+        errors = stats[(mode, group)].errors
+        return abs(sum(errors) / len(errors))
+
+    assert abs_bias("exclude", "disengaged") < abs_bias("off", "disengaged") / 2
+    assert stats[("off", "engaged")].errors == stats[("flag", "engaged")].errors  # flag never changes a score
+    assert flagged["engaged"]["off"] == flagged["disengaged"]["off"] == 0
+    assert flagged["disengaged"]["flag"] > 0.8 * stats[("flag", "disengaged")].n

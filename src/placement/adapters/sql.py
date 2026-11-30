@@ -144,6 +144,8 @@ responses = Table(
     Column("response_time_s", Float, nullable=False),
     Column("answered_at", UTCDateTime, nullable=False),
     Column("changes", Integer, nullable=False, server_default="0"),
+    # Time of the first view only; never updated when the answer is changed (migration 0003).
+    Column("first_response_time_s", Float),
     PrimaryKeyConstraint("session_id", "position"),
 )
 
@@ -225,6 +227,7 @@ def _to_answer(row: Row[tuple[object, ...]]) -> AnswerRecord:
         is_correct=bool(m["is_correct"]),
         response_time_s=float(cast(float, m["response_time_s"])),
         changes=int(cast(int, m["changes"])),
+        first_response_time_s=cast("float | None", m["first_response_time_s"]),
         answered_at=cast(datetime, m["answered_at"]),
     )
 
@@ -377,6 +380,11 @@ class SqlSessionRepository(AbstractSessionRepository):
                         response_time_s=answer.response_time_s,
                         answered_at=answer.answered_at,
                         changes=0,
+                        first_response_time_s=(
+                            answer.response_time_s
+                            if answer.first_response_time_s is None
+                            else answer.first_response_time_s
+                        ),
                     )
                 )
                 self._count_exposure(conn, answer.item_id)

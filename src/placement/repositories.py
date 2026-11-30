@@ -52,7 +52,11 @@ class SessionRecord:
 
 @dataclass(frozen=True)
 class AnswerRecord:
-    """One stored answer (``chosen_option`` is the option text or ``UNSURE``)."""
+    """One stored answer (``chosen_option`` is the option text or ``UNSURE``).
+
+    ``response_time_s`` adds up every visit of the item; ``first_response_time_s`` is the time of the first view
+    only (None for answers stored before it was recorded and later changed).
+    """
 
     position: int
     item_id: str
@@ -63,6 +67,7 @@ class AnswerRecord:
     response_time_s: float
     changes: int
     answered_at: datetime
+    first_response_time_s: float | None = None
 
 
 @dataclass(frozen=True)

@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     allow_fixed_mode: bool = Field(
         default=False, validation_alias=AliasChoices("PLACEMENT_ALLOW_FIXED_MODE", "PLACEMENT_ALLOW_FIXED")
     )
+    # Rapid-guess handling: off (plain scores), flag (warn only) or exclude (drop rapid answers from the score).
+    rapid_guess_mode: Literal["off", "flag", "exclude"] = "off"
     session_idle_ttl_minutes: int = Field(default=120, ge=5)
     token_ttl_hours: int = Field(default=24, ge=1, le=168)
     admin_token_ttl_minutes: int = Field(default=60, ge=5, le=1440)

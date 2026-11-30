@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from placement.config import CEFR_LEVELS, SUBSCORE_MIN_ITEMS
 from placement.i18n import can_do, level_group, t, tag_advice, tag_name
 from placement.models import UNSURE, Item, Result, TagScore
-from placement.scoring import DOMAINS, strengths_and_focus
+from placement.scoring import DOMAINS, EffortSummary, strengths_and_focus
 
 MIN_PROBABILITY_SHOWN = 0.05
 PLAN_TAGS = 3
@@ -105,6 +105,15 @@ def _action_plan(result: Result, lang: str) -> list[str]:
     return steps
 
 
+def _notices(flags: Iterable[str], effort: EffortSummary | None, lang: str) -> list[str]:
+    notices = [t("repeat_notice", lang)] if "repeat" in set(flags) else []
+    if effort is not None and effort.low_effort:
+        notices.append(t("low_effort_notice", lang, pct=100 * effort.share))
+        if effort.mode == "exclude":
+            notices.append(t("low_effort_excluded", lang, n=effort.n_rapid))
+    return notices
+
+
 def build_card(
     result: Result,
     answers: Sequence[tuple[Item, str]],
@@ -113,6 +122,7 @@ def build_card(
     test_length: int,
     flags: Iterable[str] = (),
     passage_titles: dict[str, str] | None = None,
+    effort: EffortSummary | None = None,
 ) -> ResultCard:
     """Assemble the localised result card.
 
@@ -123,6 +133,7 @@ def build_card(
         test_length: Planned number of items (for the "incomplete" note).
         flags: Engine relaxation flags; ``"repeat"`` adds a notice.
         passage_titles: Passage id -> title, for the missed-item review.
+        effort: Rapid-guess summary; a low-effort warning is added when it calls for one.
     """
     strengths, focus = strengths_and_focus(result.tag_scores)
 
@@ -156,7 +167,7 @@ def build_card(
         tags_note=t("tags_note", lang),
         action_plan=_action_plan(result, lang),
         missed=missed,
-        notices=[t("repeat_notice", lang)] if "repeat" in set(flags) else [],
+        notices=_notices(flags, effort, lang),
         disclaimer=t("disclaimer", lang),
     )
 

@@ -49,7 +49,14 @@ from placement.repositories import (
     NewSession,
     SessionRecord,
 )
-from placement.scoring import InsufficientDataError, score_responses
+from placement.scoring import (
+    EffortSummary,
+    InsufficientDataError,
+    RapidGuessMode,
+    effort_summary,
+    is_rapid_guess,
+    score_with_effort,
+)
 from placement.security import digest, digests_match, hash_email
 from placement.services.ports import (
     Clock,
@@ -83,6 +90,7 @@ class TestSettings:
     token_ttl: timedelta = timedelta(hours=24)
     allow_fixed_mode: bool = False
     test_length: int = TEST_LENGTH
+    rapid_guess_mode: RapidGuessMode = "off"
 
 
 @dataclass(frozen=True)
@@ -167,6 +175,7 @@ class ResultBundle:
     time_spent_s: float
     min_items: int = MIN_ITEMS_FOR_RESULT
     missed_item_ids: tuple[str, ...] = field(default_factory=tuple)
+    effort: EffortSummary | None = None
 
 
 class TestService:
@@ -434,7 +443,7 @@ class TestService:
         snapshot = self._load(record, allow_unrecoverable=True)
         pairs = [(self._items.get(a.item_id), a.chosen_option) for a in snapshot.answers]
         n_correct = sum(1 for item, chosen in pairs if item.is_correct(chosen))
-        result = self._score(snapshot, complete=record.status == "completed")
+        result, effort = self._score(snapshot, complete=record.status == "completed")
         card = None
         if result is not None:
             titles = {p.id: p.title for p in self._items.bank.passages}
@@ -445,6 +454,7 @@ class TestService:
                 test_length=record.test_length,
                 flags=snapshot.state.flags or record.flags,
                 passage_titles=titles,
+                effort=effort,
             )
         return ResultBundle(
             record=record,
@@ -454,6 +464,7 @@ class TestService:
             n_correct=n_correct,
             time_spent_s=snapshot.time_spent_s,
             missed_item_ids=tuple(item.id for item, chosen in pairs if not item.is_correct(chosen)),
+            effort=effort,
         )
 
     def expire_idle_sessions(self) -> int:
@@ -530,24 +541,39 @@ class TestService:
             idle_expires_at=record.last_activity_at + self._settings.session_idle_ttl,
         )
 
-    def _score(self, snapshot: SessionSnapshot, *, complete: bool) -> Result | None:
+    def _rapid_markers(self, snapshot: SessionSnapshot) -> list[bool | None]:
+        """Per scored answer: a rapid guess on its first view, not one, or unknown (None)."""
+        by_item = {a.item_id: a for a in snapshot.answers}
+        markers: list[bool | None] = []
+        for item_id in snapshot.state.selected[: len(snapshot.state.answers)]:
+            stored = by_item.get(item_id)
+            first = stored.first_response_time_s if stored is not None else None
+            markers.append(None if first is None else is_rapid_guess(self._items.get(item_id).type, first))
+        return markers
+
+    def _score(self, snapshot: SessionSnapshot, *, complete: bool) -> tuple[Result | None, EffortSummary]:
+        """Score with the configured effort moderation (``off`` is exactly the plain 3PL/EAP score)."""
+        mode = self._settings.rapid_guess_mode
+        markers = self._rapid_markers(snapshot)
+        responses = engine.scored_responses(snapshot.state, self._items.bank)
         try:
-            return score_responses(engine.scored_responses(snapshot.state, self._items.bank), complete=complete)
+            return score_with_effort(responses, markers, mode=mode, complete=complete)
         except InsufficientDataError:
-            return None
+            return None, effort_summary(markers, mode)
 
     def _finish(
         self, snapshot: SessionSnapshot, *, abandoned: bool, status: SessionStatus | None = None
     ) -> SessionSnapshot:
         final: SessionStatus = status or ("abandoned" if abandoned else "completed")
-        result = self._score(snapshot, complete=final == "completed")
+        result, effort = self._score(snapshot, complete=final == "completed")
+        flags = [*snapshot.state.flags, *(["low_effort"] if effort.low_effort else [])]
         now = self._clock.now()
         record = self._sessions.finish(
             snapshot.record.session_id,
             snapshot.record.version,
             status=final,
             result=result,
-            flags=snapshot.state.flags,
+            flags=flags,
             engine_state_json=json.dumps(snapshot.state.to_dict()),
             finished_at=now,
         )

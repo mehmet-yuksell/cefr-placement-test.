@@ -1,0 +1,11 @@
+# Rapid-guess study: n=2000, seed=42, length=28, true theta ~ N(0, 1.2), thresholds {'cloze': 2.0, 'lexical_pragmatic': 2.5, 'error_id': 3.0, 'reading': 4.0}
+Simulated response times (see ENGAGED_TIME_* in tools/simulate.py); not real-world evidence.
+
+## rapid-guess study: 20% of examinees disengaged, each rapid-guessing 40% of items
+group       mode      n     exact  within-1   RMSE    bias   flagged low effort
+engaged     off       1598   60.5%     99.3%  0.527  -0.003     0.0%
+engaged     flag      1598   60.5%     99.3%  0.527  -0.003     0.0%
+engaged     exclude   1598   60.1%     99.2%  0.530  -0.002     0.0%
+disengaged  off        402   24.1%     70.1%  1.417  -1.112     0.0%
+disengaged  flag       402   24.1%     70.1%  1.417  -1.112    98.8%
+disengaged  exclude    402   51.7%     96.3%  0.665  -0.000    98.8%

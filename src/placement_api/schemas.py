@@ -248,6 +248,17 @@ class CardOut(OutModel):
     disclaimer: str
 
 
+class EffortOut(OutModel):
+    """Rapid-guess summary. ``low_effort`` is only ever true in the "flag" and "exclude" modes."""
+
+    mode: Literal["off", "flag", "exclude"]
+    n_responses: int
+    n_rapid: int
+    n_unknown: int
+    share: float
+    low_effort: bool
+
+
 class ResultResponse(OutModel):
     session_id: str
     status: Status
@@ -258,6 +269,7 @@ class ResultResponse(OutModel):
     has_result: bool
     result: ResultOut | None
     card: CardOut | None
+    effort: EffortOut | None
 
     @classmethod
     def from_bundle(cls, b: ResultBundle, lang: Lang) -> ResultResponse:
@@ -271,6 +283,16 @@ class ResultResponse(OutModel):
             has_result=b.result is not None,
             result=_result_out(b.result, lang) if b.result else None,
             card=_card_out(b.card) if b.card else None,
+            effort=EffortOut(
+                mode=b.effort.mode,
+                n_responses=b.effort.n_responses,
+                n_rapid=b.effort.n_rapid,
+                n_unknown=b.effort.n_unknown,
+                share=round(b.effort.share, 4),
+                low_effort=b.effort.low_effort,
+            )
+            if b.effort
+            else None,
         )
 
 

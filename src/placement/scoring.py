@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from placement.config import (
     BORDERLINE_SE_FACTOR,
@@ -28,6 +28,8 @@ from placement.config import (
     MIN_ITEMS_FOR_RESULT,
     PRIOR_MEAN,
     PRIOR_SD,
+    RAPID_GUESS_THRESHOLDS_S,
+    RAPID_GUESS_WARN_SHARE,
     SCALED_THETA_RANGE,
     SUBSCORE_MIN_ITEMS,
     TAG_MIN_ITEMS,
@@ -259,3 +261,73 @@ def score_responses(responses: Sequence[ScoredResponse], complete: bool) -> Resu
         domain_scores=domain_scores(responses),
         tag_scores=tag_scores(responses, est.theta),
     )
+
+
+# ---- Effort moderation (rapid guessing) ---------------------------------------------------------------------
+
+RapidGuessMode = Literal["off", "flag", "exclude"]
+RAPID_GUESS_MODES: tuple[RapidGuessMode, ...] = ("off", "flag", "exclude")
+
+
+@dataclass(frozen=True)
+class EffortSummary:
+    """How many answers were rapid guesses, and what the scoring did about it."""
+
+    mode: RapidGuessMode
+    n_responses: int
+    n_rapid: int
+    n_unknown: int
+
+    @property
+    def share(self) -> float:
+        """Share of rapid guesses among all answers (0 when there are none)."""
+        return self.n_rapid / self.n_responses if self.n_responses else 0.0
+
+    @property
+    def low_effort(self) -> bool:
+        """Whether to warn: only in "flag" and "exclude" modes, above RAPID_GUESS_WARN_SHARE."""
+        return self.mode != "off" and self.share > RAPID_GUESS_WARN_SHARE
+
+
+def is_rapid_guess(
+    item_type: str, first_view_s: float | None, thresholds: dict[str, float] = RAPID_GUESS_THRESHOLDS_S
+) -> bool:
+    """Whether an answer came faster than its type's threshold on the item's first view.
+
+    An unknown time (answers stored before first-view times existed) is never a rapid guess.
+    """
+    threshold = thresholds.get(item_type)
+    return first_view_s is not None and threshold is not None and first_view_s < threshold
+
+
+def effort_summary(rapid: Sequence[bool | None], mode: RapidGuessMode) -> EffortSummary:
+    """Count rapid guesses; ``None`` marks an answer whose first-view time is unknown."""
+    return EffortSummary(
+        mode=mode,
+        n_responses=len(rapid),
+        n_rapid=sum(1 for r in rapid if r),
+        n_unknown=sum(1 for r in rapid if r is None),
+    )
+
+
+def score_with_effort(
+    responses: Sequence[ScoredResponse], rapid: Sequence[bool | None], *, mode: RapidGuessMode, complete: bool
+) -> tuple[Result, EffortSummary]:
+    """Score a session with optional effort moderation.
+
+    * ``off``: exactly :func:`score_responses` on every answer.
+    * ``flag``: the same score; the summary reports the share of rapid guesses.
+    * ``exclude``: rapid guesses are treated as missing, *whether right or wrong*, and the EAP uses only the
+      effortful answers. Dropping only fast correct answers would bias theta downwards.
+
+    Raises:
+        InsufficientDataError: if fewer than MIN_ITEMS_FOR_RESULT answers remain to be scored.
+        ValueError: if ``rapid`` and ``responses`` differ in length.
+    """
+    if len(rapid) != len(responses):
+        raise ValueError("one rapid-guess marker per response is required")
+    summary = effort_summary(rapid, mode)
+    if mode == "exclude":
+        kept = [r for r, fast in zip(responses, rapid, strict=True) if not fast]
+        return score_responses(kept, complete), summary
+    return score_responses(responses, complete), summary

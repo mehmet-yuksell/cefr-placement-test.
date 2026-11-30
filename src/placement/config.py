@@ -79,6 +79,20 @@ MAX_TAGS_LISTED = 3
 # Below this many answers no result is produced (abandoned early).
 MIN_ITEMS_FOR_RESULT = 10
 
+# --- Rapid guessing (optional effort moderation; off by default) ---------------
+
+# An answer given faster than this on its *first* view counts as a rapid guess. The values are the shortest
+# plausible time to read the stem and the options of each item type (see DECISIONS.md, Phase 2); they are
+# provisional until the first-view times in the response log can be used to set them empirically.
+RAPID_GUESS_THRESHOLDS_S: dict[str, float] = {
+    "cloze": 2.0,
+    "lexical_pragmatic": 2.5,
+    "error_id": 3.0,
+    "reading": 4.0,
+}
+# Above this share of rapid guesses the result carries a low-effort warning (modes "flag" and "exclude").
+RAPID_GUESS_WARN_SHARE = 0.20
+
 # Controlled skill-tag vocabulary, per domain.
 SKILL_TAGS: dict[str, tuple[str, ...]] = {
     "grammar": (

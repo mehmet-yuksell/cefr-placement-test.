@@ -623,6 +623,11 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "status_abandoned": "Yarıda bırakıldı",
         "status_timeout": "Süresi doldu",
         "footer_credit": "Mehmet Yüksel · 2026",
+        "low_effort_notice": (
+            "Düşük efor uyarısı: yanıtlarınızın %{pct:.0f} kadarı, soruyu okumaya yetmeyecek kadar hızlı verildi. "
+            "Sonuç gerçek seviyenizi yansıtmıyor olabilir; acele etmeden yeniden çözmenizi öneririz."
+        ),
+        "low_effort_excluded": "Bu {n} hızlı yanıt, doğru ya da yanlış olmasına bakılmaksızın puanlamaya katılmadı.",
     },
     "en": {
         "loading": "Loading…",
@@ -656,6 +661,11 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "status_abandoned": "Abandoned",
         "status_timeout": "Timed out",
         "footer_credit": "Mehmet Yüksel · 2026",
+        "low_effort_notice": (
+            "Low-effort warning: {pct:.0f}% of your answers were given faster than it takes to read the question. "
+            "The result may not reflect your real level; we suggest retaking the test without rushing."
+        ),
+        "low_effort_excluded": "These {n} rapid answers were left out of the score, whether right or wrong.",
     },
 }
 for _lang, _table in _APP_STRINGS.items():

@@ -248,3 +248,42 @@ lock, or needing an external network service, paid API or new outside service, s
   for that reason and because replay costs about 3 ms.
 - ADR 0007's caveat still holds: the limiter keys on the client address, which is trustworthy only behind an edge
   proxy that overwrites `X-Forwarded-For`. A shared limiter removes the `replicas x limit` multiplication, not that.
+
+## Phase 2: rapid-guess detection (effort moderation)
+
+- `PLACEMENT_RAPID_GUESS_MODE=off|flag|exclude`, default `off`. In `off` the score is computed by the unchanged
+  `score_responses` on every answer (tests assert equality with the plain engine score); the default simulation
+  output is byte-identical.
+- **What counts as rapid.** An answer faster than its item type's threshold on the item's *first* view:
+  cloze 2.0 s, lexical/pragmatic 2.5 s, error identification 3.0 s, reading 4.0 s (`config.RAPID_GUESS_THRESHOLDS_S`).
+  Reason: a fixed 3 s is too strict for a one-gap cloze and too lenient for a reading question, whose stem and four
+  options take longer to read. The values are the shortest plausible reading time of a typical item of each type
+  (roughly 10-15 words at fast silent reading speed, the idea behind normative-threshold methods such as NT10);
+  they are provisional. The response export now includes `first_response_time_s` so they can be set from real data
+  (for example 10% of each item's median time) once there is some. Alternative not chosen: per-item thresholds
+  from word counts, because word count says little about decision time without data to calibrate it.
+- **First-view time.** `response_time_s` accumulates every revisit, so it can hide a rapid first guess. Migration
+  0003 adds `responses.first_response_time_s`, written with the answer and never updated. Existing rows are
+  back-filled only where `changes = 0` (the two times are then equal); changed answers stay NULL = unknown, which
+  is never treated as rapid.
+- **`exclude` drops rapid answers whether right or wrong.** Dropping only fast correct answers would remove lucky
+  guesses but keep unlucky ones, pulling theta down (a test shows it). Fewer than 10 remaining answers give no result.
+- **Only the final score is moderated; routing between stages is not.** Making stage targets depend on response
+  times would couple item selection to timing, so `engine.replay` would need the times to reproduce a test and the
+  locked-part rule would rest on them. The simulation shows the final-score moderation alone recovers most of the
+  accuracy.
+- **Warning.** With a rapid-guess share above 20% (`RAPID_GUESS_WARN_SHARE`), modes `flag` and `exclude` add the
+  `low_effort` session flag, a notice on the result card (screen, Markdown, PDF) and, in `exclude`, a sentence saying
+  how many answers were left out. The API returns an `effort` summary with every result.
+- **Simulation** (`docs/simulation_rapid_guess.txt`, n = 2000, seed 42; simulated times, 20% of examinees
+  rapid-guess 40% of items):
+
+  | group | mode | exact | within one | RMSE | bias | warned |
+  |---|---|---|---|---|---|---|
+  | engaged | off / flag | 60.5% | 99.3% | 0.527 | -0.003 | 0.0% |
+  | engaged | exclude | 60.1% | 99.2% | 0.530 | -0.002 | 0.0% |
+  | disengaged | off / flag | 24.1% | 70.1% | 1.417 | -1.112 | 0.0% / 98.8% |
+  | disengaged | exclude | 51.7% | 96.3% | 0.665 | -0.000 | 98.8% |
+
+  `exclude` removes the large negative bias for disengaged takers at almost no cost for engaged ones. The default
+  stays `off` because the thresholds are not yet calibrated and changing default scoring needs the owner's decision.

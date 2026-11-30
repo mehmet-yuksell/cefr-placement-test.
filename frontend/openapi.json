@@ -1053,6 +1053,50 @@
         ],
         "title": "DomainScoreOut"
       },
+      "EffortOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "flag",
+              "exclude"
+            ],
+            "title": "Mode"
+          },
+          "n_responses": {
+            "type": "integer",
+            "title": "N Responses"
+          },
+          "n_rapid": {
+            "type": "integer",
+            "title": "N Rapid"
+          },
+          "n_unknown": {
+            "type": "integer",
+            "title": "N Unknown"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "low_effort": {
+            "type": "boolean",
+            "title": "Low Effort"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "n_responses",
+          "n_rapid",
+          "n_unknown",
+          "share",
+          "low_effort"
+        ],
+        "title": "EffortOut",
+        "description": "Rapid-guess summary. ``low_effort`` is only ever true in the \"flag\" and \"exclude\" modes."
+      },
       "ExposureOut": {
         "properties": {
           "item_id": {
@@ -1548,6 +1592,16 @@
                 "type": "null"
               }
             ]
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffortOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1560,7 +1614,8 @@
           "time_spent_s",
           "has_result",
           "result",
-          "card"
+          "card",
+          "effort"
         ],
         "title": "ResultResponse"
       },
