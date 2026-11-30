@@ -1,0 +1,51 @@
+# Production overlay for one server with a domain name:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Adds Caddy in front (HTTPS on 80/443), stops publishing the web container directly, and refuses to start
+# without real secrets: the base file's development defaults (a published key and password) never reach a
+# public site. Needs DOMAIN, PLACEMENT_SECRET_KEY and POSTGRES_PASSWORD in .env (see .env.example, docs/DEPLOY.md).
+
+x-prod-api-env: &prod-api-env
+  PLACEMENT_ENVIRONMENT: production
+  PLACEMENT_SECRET_KEY: ${PLACEMENT_SECRET_KEY:?set PLACEMENT_SECRET_KEY in .env}
+  PLACEMENT_DATABASE_URL: postgresql+psycopg://placement:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/placement
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+  migrate:
+    environment: *prod-api-env
+
+  api:
+    environment: *prod-api-env
+
+  web:
+    # Only Caddy may reach the web container; a published port would let clients bypass it and forge
+    # X-Forwarded-For.
+    ports: !reset []
+    environment:
+      PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

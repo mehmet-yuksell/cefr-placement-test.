@@ -1,0 +1,13 @@
+# Edge proxy for the public site: HTTPS certificates from Let's Encrypt, renewed automatically.
+# DOMAIN comes from .env (for example seviyetesti.com, without https://).
+{$DOMAIN} {
+	encode zstd gzip
+	# No trusted_proxies: Caddy replaces any X-Forwarded-For sent by the client with the real client address,
+	# which is what the API's rate limiter reads (PLACEMENT_PROXY_HOPS=1, ADR 0007).
+	reverse_proxy web:3000
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

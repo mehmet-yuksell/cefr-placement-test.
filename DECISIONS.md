@@ -523,3 +523,18 @@ cost was measured again before building (adaptive 62.5% exact / 99.1% within one
 - **Routing freeze generalised:** the repository's `routes_from` marks every answer from the start of the closed
   block, which is one part in adaptive mode and the whole form in linear mode (it used to select by stage number).
 - **Persona run-throughs regenerated** with the linear form (B1, B1, C1 for A2-, B2- and C1-like learners).
+
+## Going live on one server
+
+- **Caddy as the edge proxy** (`deploy/Caddyfile`, `docker-compose.prod.yml`). Reason: it obtains and renews Let's
+  Encrypt certificates by itself, and without `trusted_proxies` it replaces any client-sent `X-Forwarded-For` with
+  the real address, which is exactly what ADR 0007 asks of the edge for the rate limiter (`PLACEMENT_PROXY_HOPS=1`
+  stays correct because the web proxy forwards the header unchanged). Verified locally with `DOMAIN=localhost`:
+  HTTPS 200, `http` and `www` redirect, HSTS and CSP present, port 3000 closed, and a forged
+  `X-Forwarded-For: 6.6.6.6` ignored by the limiter.
+- **The production overlay requires real secrets** (`${VAR:?}`) and forces `PLACEMENT_ENVIRONMENT=production`.
+  Reason: the base compose file falls back to a published development key and database password, which the
+  production check in the API cannot detect because a key *is* set.
+- **The web container's port is not published in production** (`ports: !reset []`): a direct port would let
+  clients bypass Caddy and forge `X-Forwarded-For`.
+- HSTS without `includeSubDomains`, so other subdomains of the owner's domain are not forced onto HTTPS.

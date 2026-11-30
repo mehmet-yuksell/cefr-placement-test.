@@ -321,6 +321,8 @@ seeds gave A2, B2 and C1, byte-for-byte identical to the old Streamlit app (ADR 
 
 ## Deployment
 
+**Step-by-step for one server with your own domain (Turkish): [docs/DEPLOY.md](docs/DEPLOY.md)** — `docker-compose.prod.yml` adds Caddy (HTTPS from Let's Encrypt on 80/443, `www` and `http` redirects, HSTS), closes the web container's own port and refuses to start without real secrets.
+
 - **Images:** `Dockerfile` (API: multi-stage, non-root, `placement-api serve`) and `frontend/Dockerfile`
   (Next.js standalone, non-root). Both have health checks.
 - **Database:** PostgreSQL for anything beyond a single node; run `placement-api migrate` once per release before
