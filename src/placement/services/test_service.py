@@ -330,7 +330,7 @@ class TestService:
             type=item.type,
             instruction=item.instruction,
             stem=stem_parts(item.question),
-            passage=passage_view(self._items.passage(item.passage_id)) if item.passage_id else None,
+            passage=self._passage_for(item),
             options=shuffled_options(item, seed),
             selected_option_id=stored_option_id(item, seed, answered.chosen_option) if answered else None,
             editable=pos.editable and record.status == "in_progress",
@@ -339,6 +339,16 @@ class TestService:
             max_plays=MAX_AUDIO_PLAYS if has_audio else None,
             plays_used=(answered.play_count or 0) if has_audio and answered else (0 if has_audio else None),
         )
+
+    def _passage_for(self, item: Item) -> PassageView | None:
+        """The passage shown with an item. An audio passage's text is its transcript: only the title is sent,
+        so the answer cannot be read instead of heard."""
+        if item.passage_id is None:
+            return None
+        passage = self._items.passage(item.passage_id)
+        if passage.audio_path is not None:
+            return PassageView(passage.id, passage.title, ())
+        return passage_view(passage)
 
     def audio_file(self, record: SessionRecord, item_id: str) -> Path:
         """The clip of an item served in this session, resolved safely inside the audio directory.

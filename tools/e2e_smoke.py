@@ -92,7 +92,15 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         expect(page.get_by_role("radio").first).to_be_visible()
         shot(page, "02-question")
 
-        for _ in range(STAGE_ENDS[0] - 1):
+        # Keyboard: choose with a digit, change with a letter, go on with Enter.
+        page.keyboard.press("2")
+        expect(option(page, 1)).to_be_checked()
+        page.keyboard.press("a")
+        expect(option(page, 0)).to_be_checked()
+        page.keyboard.press("Enter")
+        expect(page.locator("form p[aria-live]").first).to_contain_text("2")
+
+        for _ in range(STAGE_ENDS[0] - 2):
             answer(page)
         # Question 10 ends part 1: the dialog appears, and "review" keeps the part open.
         option(page, 1).click()
@@ -144,6 +152,13 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         overflow = mobile.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         assert overflow <= 0, f"horizontal overflow of {overflow}px at 375px"
         shot(mobile, "06-landing-phone")
+        mobile.get_by_label("E-posta adresiniz").fill(f"phone-{email}")
+        mobile.get_by_role("button", name=re.compile("Teste başla")).click()
+        mobile.wait_for_url("**/test")
+        expect(mobile.get_by_role("navigation").locator("button[data-state]")).to_have_count(TEST_LENGTH)
+        overflow = mobile.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        assert overflow <= 0, f"horizontal overflow of {overflow}px on the test screen at 375px"
+        shot(mobile, "07-question-phone")
 
         assert not errors, f"page errors: {errors}"
         browser.close()

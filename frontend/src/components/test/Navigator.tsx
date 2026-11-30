@@ -49,7 +49,7 @@ export function Navigator({ states, onSelect, disabled }: Props) {
                 aria-label={t(LABEL[state], { n: position + 1 })}
                 title={t(LABEL[state], { n: position + 1 })}
                 data-state={state}
-                className={`relative grid h-10 w-10 place-items-center rounded-chip border-[1.5px] text-[0.85rem] font-bold transition disabled:cursor-not-allowed ${BOX[state]}`}
+                className={`relative grid h-9 w-9 place-items-center rounded-chip border-[1.5px] text-[0.82rem] sm:h-10 sm:w-10 sm:text-[0.85rem] font-bold transition disabled:cursor-not-allowed ${BOX[state]}`}
               >
                 {position + 1}
                 {state === "locked" && (

@@ -274,3 +274,27 @@ def test_samples_are_tones_of_the_documented_length():
     for name, seconds in (("tone-a.wav", 2.0), ("tone-b.wav", 3.0)):
         with wave.open(str(root / name), "rb") as clip:
             assert clip.getnframes() / clip.getframerate() == seconds
+
+
+def test_audio_passage_transcripts_are_never_sent_with_the_question(api, listening_bank):
+    start = api.post("/api/test/start", json={"email": "transcript@example.com"}).json()
+    token, session = start["token"], start["session"]
+    while True:
+        q = api.get(f"/api/test/question/{session['current_item_id']}", headers=auth(token)).json()
+        if q["passage"] is not None and q["has_audio"]:
+            break
+        session = api.post(
+            "/api/test/answer",
+            headers=auth(token),
+            json={
+                "position": session["answered"],
+                "item_id": q["item_id"],
+                "option_id": q["options"][0]["id"],
+                "response_time_ms": 5000,
+                "confirm_stage_end": True,
+                "play_count": 1 if q["has_audio"] else None,
+            },
+        ).json()
+    passage = listening_bank.passage(q["passage"]["id"])
+    assert passage.audio_path is not None and passage.text.startswith("Transcript")
+    assert q["passage"]["paragraphs"] == [] and q["passage"]["title"] == passage.title

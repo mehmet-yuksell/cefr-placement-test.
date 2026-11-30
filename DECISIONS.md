@@ -367,3 +367,26 @@ lock, or needing an external network service, paid API or new outside service, s
 - Behaviour is unchanged: the 18 frontend tests and the e2e smoke test pass as before; screenshots refreshed. (A
   first screenshot run hit the Docker stack still serving the old build on port 3000; those images were discarded and
   the run repeated against the new build on port 3100.)
+
+## Phase 6: test screen (keyboard, navigator, audio player)
+
+- **Shortcuts** (`lib/shortcuts.ts`, a pure function, plus a listener component): `1`-`4` or `A`-`D` choose, `5`
+  "I'm not sure", `Enter` next, `Backspace` or `Shift+←` back. Plain arrows stay with the Radix radio group, which
+  moves between options with them. `Enter` uses the normal "next" path, so at a part end it opens the confirmation
+  dialog and never skips it. Nothing fires in text fields, with Ctrl/Alt/Meta, or for `Enter` on a focused button or
+  link (its own activation would run twice; a radio option is the exception because it ignores `Enter`). All
+  shortcuts are off while a dialog is open or a request is in flight. A hint with `<kbd>` keys is shown from the `sm`
+  breakpoint up; on touch screens it would be noise.
+- **Navigator**: unchanged states and rules (current, answered/editable, next, locked with a lock icon and disabled,
+  upcoming disabled); boxes are 36 px on phones and 40 px from `sm`, so 28 boxes wrap into four rows at 375 px. The
+  e2e test now starts a test at 375 px and asserts there is no horizontal overflow.
+- **Audio player** (listening items only): no native controls, so there is no seek bar or speed menu; a rate change
+  from elsewhere is reset to 1. A play counts when it starts, a second play cannot start while one is running, the
+  plays left are announced, and the count goes to the server with the answer, which refuses more than 2 (Phase 3).
+  The clip is fetched with the session token and played from a blob URL (an `<audio src>` cannot send a bearer
+  token). Known limit: plays are counted per item; the items of one audio passage each get their own two plays.
+- **Found and fixed:** the question API sent an audio passage's text (its transcript) like a reading passage, which
+  would have let a listener read the answer. Audio passages now return only their title; a test asserts it.
+- **Strings:** the new interface strings live in `frontend/src/i18n/ui.ts` (TR/EN, merged with the generated
+  catalogue, same placeholder syntax; a test checks both languages have the same keys and placeholders), per the brief.
+  This refines ADR 0005: backend-produced text stays in `placement/i18n.py`.

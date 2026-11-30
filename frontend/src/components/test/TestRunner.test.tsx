@@ -64,9 +64,9 @@ function question(itemId: string, selected: string | null = null): Question {
     selected_option_id: selected,
     editable: true,
     is_current: true,
-    has_audio: false,
-    max_plays: null,
-    plays_used: null,
+    has_audio: itemId === "I3",
+    max_plays: itemId === "I3" ? 2 : null,
+    plays_used: itemId === "I3" ? 0 : null,
   };
 }
 
@@ -92,6 +92,7 @@ function fakeClient(initial: Session) {
     question: vi.fn((_token: string, itemId: string) => Promise.resolve(question(itemId, stored[itemId] ?? null))),
     answer,
     finish: vi.fn(() => Promise.resolve({ ...state, status: "abandoned", finished: true })),
+    audio: vi.fn(() => Promise.resolve(new Blob(["RIFF"]))),
   } as unknown as ApiClient;
   return { client, answer };
 }
@@ -173,5 +174,63 @@ describe("TestRunner", () => {
     (client.session as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError({ status: 410, code: "session-expired" }));
     renderRunner(client);
     expect(await screen.findByRole("alert")).toHaveTextContent(/kapandı/);
+  });
+
+  it("selects with 1-4, A-D and 5, goes next with Enter and back with Backspace or Shift+Left", async () => {
+    const user = userEvent.setup();
+    const { client, answer } = fakeClient(session(2));
+    renderRunner(client);
+    await screen.findByText(/Stem of I2/);
+
+    await user.keyboard("3");
+    expect(screen.getByRole("radio", { name: /three/ })).toBeChecked();
+    await user.keyboard("b");
+    expect(screen.getByRole("radio", { name: /two/ })).toBeChecked();
+    await user.keyboard("5");
+    expect(screen.getByRole("radio", { name: /Emin değilim/ })).toBeChecked();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 2, option_id: "unsure" })));
+    await screen.findByText(/Stem of I3/);
+
+    await user.keyboard("{Backspace}");
+    expect(await screen.findByText(/Stem of I2/)).toBeInTheDocument();
+    await user.keyboard("{Enter}"); // unchanged answer: just moves on, nothing is sent
+    await screen.findByText(/Stem of I3/);
+    expect(answer).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(await screen.findByText(/Stem of I2/)).toBeInTheDocument();
+  });
+
+  it("Enter at a part end opens the confirmation instead of skipping it, and shortcuts pause while it is open", async () => {
+    const user = userEvent.setup();
+    const { client, answer } = fakeClient(session(1));
+    renderRunner(client);
+    await screen.findByText(/Stem of I1/);
+    await user.keyboard("1");
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog");
+    expect(answer).not.toHaveBeenCalled();
+    await user.keyboard("2"); // ignored while the dialog is open
+    await user.keyboard("{Backspace}");
+    expect(answer).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: /Bölümü bitir/ }));
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 1, option_id: "I1-one", confirm_stage_end: true })));
+  });
+
+  it("sends the number of plays with the answer to a listening item", async () => {
+    const user = userEvent.setup();
+    URL.createObjectURL = vi.fn(() => "blob:clip");
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+    const { client, answer } = fakeClient(session(3));
+    renderRunner(client);
+    const play = await screen.findByRole("button", { name: /Kaydı dinle/ });
+    await waitFor(() => expect(play).toBeEnabled());
+    await user.click(play);
+    await choose(user, "four");
+    await user.click(screen.getByRole("button", { name: /İleri/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /Bölümü bitir/ }));
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ item_id: "I3", play_count: 1 })));
   });
 });

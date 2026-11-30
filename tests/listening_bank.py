@@ -83,7 +83,7 @@ def build_listening_bank(tmp: Path) -> tuple[Path, Path]:
                 "id": pid,
                 "cefr_level": level,
                 "title": f"Recording {level}",
-                "text": "",
+                "text": f"Transcript {level}: the meeting moved to Friday because the room was busy.",
                 "status": "provisional",
                 "version": 1,
                 "audio_path": "samples/tone-b.wav",

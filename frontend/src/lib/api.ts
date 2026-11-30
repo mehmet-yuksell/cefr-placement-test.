@@ -153,7 +153,14 @@ export function createClient(config: ClientConfig = {}) {
       json<Question>(`/api/test/question/${encodeURIComponent(itemId)}`, { token }),
     answer: (
       token: string,
-      body: { position: number; item_id: string; option_id: string; response_time_ms: number; confirm_stage_end?: boolean },
+      body: {
+        position: number;
+        item_id: string;
+        option_id: string;
+        response_time_ms: number;
+        confirm_stage_end?: boolean;
+        play_count?: number | null;
+      },
     ) => json<Session>("/api/test/answer", { method: "POST", token, body, retries: 2 }),
     finish: (token: string, abandon: boolean) =>
       json<Session>("/api/test/finish", { method: "POST", token, body: { abandon }, retries: 2 }),
@@ -163,6 +170,8 @@ export function createClient(config: ClientConfig = {}) {
       const response = await raw(`/api/test/result/${encodeURIComponent(sessionId)}/${kind}?lang=${lang}`, { token });
       return response.blob();
     },
+    audio: async (token: string, itemId: string) =>
+      (await raw(`/api/test/audio/${encodeURIComponent(itemId)}`, { token, headers: { Accept: "audio/*" } })).blob(),
     adminLogin: (password: string) => json<Token>("/api/admin/login", { method: "POST", body: { password } }),
     adminSessions: (token: string, limit: number, offset: number) =>
       json<AdminSessions>(`/api/admin/sessions?limit=${limit}&offset=${offset}`, { token }),

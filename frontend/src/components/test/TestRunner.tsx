@@ -12,9 +12,12 @@ import { useI18n, type MessageKey } from "@/i18n";
 import { api, ApiError, type ApiClient, type Question, type Session } from "@/lib/api";
 import { canView, navigatorStates } from "@/lib/navigator";
 import { errorMessage } from "@/lib/problems";
+import type { ShortcutAction } from "@/lib/shortcuts";
 import { loadSession, type StoredSession } from "@/lib/storage";
 import testConfig from "@/lib/test-config.json";
 
+import { AudioPlayer } from "./AudioPlayer";
+import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { Navigator } from "./Navigator";
 import { OptionList } from "./OptionList";
 import { QuestionHeader, Timer } from "./QuestionHeader";
@@ -55,6 +58,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
   const [fatal, setFatal] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
+  const [plays, setPlays] = useState<Record<string, number>>({});
   const shownAt = useRef(0);
 
   const goToResult = useCallback((id: string) => router.push(`/result/${encodeURIComponent(id)}`), [router]);
@@ -176,6 +180,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
   const stage = (question?.stage ?? session.current_stage) || 1;
   const canGoBack = viewPos > 0 && canView(viewPos - 1, navInput);
   const token = creds.token;
+  const playCount = question?.has_audio ? (plays[question.item_id] ?? question.plays_used ?? 0) : null;
 
   function goTo(position: number) {
     if (!navInput || !canView(position, navInput)) return;
@@ -196,6 +201,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         option_id: selected,
         response_time_ms: elapsedMs(),
         confirm_stage_end: confirmStageEnd,
+        play_count: playCount,
       });
       setQuestions((current) => ({ ...current, [question.item_id]: { ...question, selected_option_id: selected } }));
       setDrafts((current) => without(current, question.item_id));
@@ -246,6 +252,17 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
     void submit(false);
   }
 
+  function onShortcut(action: ShortcutAction) {
+    if (!question || busy) return;
+    const choose = (optionId: string | undefined) => {
+      if (optionId !== undefined) setDrafts((current) => ({ ...current, [question.item_id]: optionId }));
+    };
+    if (action.kind === "choose") choose(question.options[action.index]?.id);
+    else if (action.kind === "unsure") choose(question.unsure_option_id);
+    else if (action.kind === "next") onNext();
+    else if (canGoBack) goTo(viewPos - 1);
+  }
+
   async function quit() {
     setBusy(true);
     try {
@@ -278,7 +295,19 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         />
         {question ? (
           <div className="mt-5" lang="en">
-            {question.passage && (
+            {question.has_audio && question.max_plays !== null && (
+              <div lang={lang}>
+                <AudioPlayer
+                  client={client}
+                  token={token}
+                  itemId={question.item_id}
+                  maxPlays={question.max_plays}
+                  plays={playCount ?? 0}
+                  onPlay={(count) => setPlays((current) => ({ ...current, [question.item_id]: count }))}
+                />
+              </div>
+            )}
+            {question.passage && question.passage.paragraphs.length > 0 && (
               <section
                 aria-label={question.passage.title}
                 className="mb-4 max-h-[340px] overflow-auto rounded-tile border border-line bg-surface-2 px-4 py-4"
@@ -327,6 +356,8 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
           </button>
         </div>
         <p className="note">{t("no_back_note")}</p>
+
+        <KeyboardShortcuts enabled={question !== undefined && confirm === null && !quitOpen && !busy} onAction={onShortcut} />
 
         <Navigator states={states} onSelect={goTo} disabled={busy} />
       </form>
