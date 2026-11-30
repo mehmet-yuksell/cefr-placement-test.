@@ -41,7 +41,7 @@ export function QuestionHeader({ position, total, stage, stageSizes, answered, t
         aria-label={t("progress", { n: answered, total })}
       >
         {segments.map(({ size, done }, index) => (
-          <div key={index} className="h-2 overflow-hidden rounded-full bg-[#e9ebf3]" style={{ flex: size }}>
+          <div key={index} className="h-2 overflow-hidden rounded-full bg-track" style={{ flex: size }}>
             <i
               className="block h-full rounded-full transition-[width] duration-300"
               style={{
@@ -65,7 +65,7 @@ export function Timer({ baseSeconds }: { baseSeconds: number }) {
       <Clock aria-hidden className="h-4 w-4" />
       <span>{t("timer_label")}</span>
       <time
-        className="rounded-full border border-line bg-white px-2.5 py-0.5 tabular-nums text-ink"
+        className="rounded-full border border-line bg-surface px-2.5 py-0.5 tabular-nums text-ink"
         dateTime={`PT${elapsed}S`}
       >
         {formatClock(elapsed)}

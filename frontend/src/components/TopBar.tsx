@@ -11,11 +11,8 @@ export function TopBar() {
       <Link href="/" className="flex items-center gap-2.5 rounded-xl">
         <span
           aria-hidden="true"
-          className="grid h-9 w-9 place-items-center rounded-[11px] text-base font-extrabold text-white"
-          style={{
-            background: "linear-gradient(135deg, var(--color-brand), var(--color-brand-2))",
-            boxShadow: "0 6px 14px rgba(79,70,229,.3)",
-          }}
+          className="grid h-9 w-9 place-items-center rounded-chip text-base font-extrabold text-on-brand shadow-raised"
+          style={{ background: "linear-gradient(135deg, var(--color-brand), var(--color-brand-2))" }}
         >
           S
         </span>
@@ -24,7 +21,7 @@ export function TopBar() {
           <span className="block text-[0.78rem] font-medium text-muted">{t("brand_tag")}</span>
         </span>
       </Link>
-      <div role="group" aria-label={t("language_switch")} className="flex rounded-full border border-line bg-white p-[3px]">
+      <div role="group" aria-label={t("language_switch")} className="flex rounded-full border border-line bg-surface p-[3px]">
         {LANGS.map((code) => (
           <button
             key={code}

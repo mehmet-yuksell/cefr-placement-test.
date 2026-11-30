@@ -281,7 +281,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
             {question.passage && (
               <section
                 aria-label={question.passage.title}
-                className="mb-4 max-h-[340px] overflow-auto rounded-[14px] border border-line bg-slate-50 px-4 py-4"
+                className="mb-4 max-h-[340px] overflow-auto rounded-tile border border-line bg-surface-2 px-4 py-4"
                 tabIndex={0}
               >
                 <h3 className="mb-2 text-[0.8rem] font-bold uppercase tracking-wider text-muted">{question.passage.title}</h3>

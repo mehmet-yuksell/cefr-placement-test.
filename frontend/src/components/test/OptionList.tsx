@@ -36,14 +36,14 @@ export function OptionList({ question, value, disabled, onChange }: Props) {
           <RadioGroup.Item
             key={item.id}
             value={item.id}
-            className={`group relative flex min-h-[58px] w-full items-center rounded-[14px] border-[1.5px] py-3.5 pl-14 pr-4 text-left transition
-              ${item.unsure && !selected ? "border-dashed bg-[#fcfcfd]" : ""}
-              ${selected ? "border-brand bg-brand-soft ring-4 ring-indigo-500/10" : "border-line bg-white hover:border-indigo-200 hover:bg-[#fbfbff]"}`}
+            className={`group relative flex min-h-[58px] w-full items-center rounded-tile border-[1.5px] py-3.5 pl-14 pr-4 text-left transition
+              ${item.unsure && !selected ? "border-dashed bg-surface-2" : ""}
+              ${selected ? "border-brand bg-brand-soft ring-4 ring-brand/10" : "border-line bg-surface hover:border-brand-line hover:bg-surface-2"}`}
           >
             <span
               aria-hidden
-              className={`absolute left-3.5 top-1/2 grid h-[1.95rem] w-[1.95rem] -translate-y-1/2 place-items-center rounded-[10px] text-sm font-bold
-                ${selected ? "bg-brand text-white" : "bg-slate-100 text-ink-2"}`}
+              className={`absolute left-3.5 top-1/2 grid h-[1.95rem] w-[1.95rem] -translate-y-1/2 place-items-center rounded-chip text-sm font-bold
+                ${selected ? "bg-brand text-on-brand" : "bg-surface-3 text-ink-2"}`}
             >
               {item.badge}
             </span>

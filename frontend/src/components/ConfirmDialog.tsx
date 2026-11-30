@@ -20,9 +20,9 @@ export function ConfirmDialog({ open, title, description, confirmLabel, cancelLa
     <Dialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px]" />
-        <Dialog.Content className="card fixed left-1/2 top-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 p-6">
+        <Dialog.Content className="card fixed left-1/2 top-1/2 z-50 animate-pop w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 p-6">
           <Dialog.Title className="text-lg font-extrabold text-ink">{title}</Dialog.Title>
-          <Dialog.Description className="mt-2 rounded-xl border border-amber-200 bg-warn-soft px-3.5 py-3 text-[0.95rem] font-semibold text-warn">
+          <Dialog.Description className="mt-2 rounded-xl border border-warn-line bg-warn-soft px-3.5 py-3 text-[0.95rem] font-semibold text-warn">
             {description}
           </Dialog.Description>
           <div className="mt-5 flex gap-2.5">

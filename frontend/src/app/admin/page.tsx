@@ -71,7 +71,7 @@ export default function AdminPage() {
       <main id="main" className="mt-6">
         <h1 className="mb-4 text-2xl font-extrabold text-ink">{t("admin_title")}</h1>
         {error && (
-          <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-700">
+          <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 font-semibold text-danger">
             {error}
           </p>
         )}

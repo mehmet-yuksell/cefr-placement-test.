@@ -29,7 +29,7 @@ export function Hero() {
   const { t } = useI18n();
   return (
     <div className="px-2 pb-6 pt-9 text-center">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink-2">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2">
         <i aria-hidden className="inline-block h-2 w-2 rounded-full bg-ok" />
         {t("hero_badge")}
       </span>
@@ -52,7 +52,7 @@ export function Stats({ length }: { length: number }) {
   return (
     <dl className="mb-2 mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {cells.map(([value, label]) => (
-        <div key={label} className="rounded-2xl border border-line bg-white p-4 text-center">
+        <div key={label} className="rounded-2xl border border-line bg-surface p-4 text-center">
           <dt className="sr-only">{label}</dt>
           <dd className="text-[1.35rem] font-bold tracking-tight text-ink">{value}</dd>
           <dd className="text-[0.82rem] text-muted" aria-hidden>
@@ -76,7 +76,7 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 
 function Tile({ badge, title, text }: { badge: ReactNode; title: string; text: string }) {
   return (
-    <div className="rounded-[18px] border border-line bg-white p-[1.15rem]">
+    <div className="rounded-panel border border-line bg-surface p-[1.15rem]">
       {badge}
       <h3 className="mb-1.5 mt-3 text-[1.02rem] font-bold text-ink">{title}</h3>
       <p className="text-[0.92rem] leading-normal text-muted">{text}</p>
@@ -100,7 +100,7 @@ export function HowItWorks() {
           <li key={title}>
             <Tile
               badge={
-                <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand-soft font-extrabold text-brand">
+                <span className="grid h-8 w-8 place-items-center rounded-chip bg-brand-soft font-extrabold text-brand">
                   {index + 1}
                 </span>
               }
@@ -153,12 +153,12 @@ export function CefrLadder({ highlight }: { highlight?: string }) {
         {LEVELS.map((level) => (
           <li
             key={level}
-            className={`grid grid-cols-[56px_1fr] items-center gap-3.5 rounded-2xl border bg-white px-3.5 py-3 ${
-              level === highlight ? "border-brand ring-4 ring-indigo-500/10" : "border-line"
+            className={`grid grid-cols-[56px_1fr] items-center gap-3.5 rounded-2xl border bg-surface px-3.5 py-3 ${
+              level === highlight ? "border-brand ring-4 ring-brand/10" : "border-line"
             }`}
           >
             <span
-              className="grid h-9 place-items-center rounded-[10px] font-extrabold text-white"
+              className="grid h-9 place-items-center rounded-chip font-extrabold text-on-brand"
               style={{ background: LEVEL_COLORS[level] }}
             >
               {level}
@@ -180,7 +180,7 @@ export function Faq() {
     <Section title={t("faq_title")}>
       <Accordion.Root type="multiple" className="grid gap-2">
         {faq.map(({ q, a }) => (
-          <Accordion.Item key={q} value={q} className="rounded-2xl border border-line bg-white">
+          <Accordion.Item key={q} value={q} className="rounded-2xl border border-line bg-surface">
             <Accordion.Header>
               <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left font-semibold text-ink">
                 {q}

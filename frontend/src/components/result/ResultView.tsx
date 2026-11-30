@@ -27,16 +27,20 @@ function Hero({ result, card, response }: { result: ResultData; card: Card; resp
   ];
   return (
     <section
-      className="grid grid-cols-1 items-center justify-items-center gap-6 rounded-3xl p-7 text-center text-white sm:grid-cols-[auto_1fr] sm:justify-items-start sm:text-left"
-      style={{ background: "linear-gradient(135deg,#312e81,#4f46e5 55%,#7c3aed)", boxShadow: "0 20px 50px rgba(49,46,129,.3)" }}
+      className="grid grid-cols-1 items-center justify-items-center gap-6 rounded-hero p-7 text-center text-on-brand shadow-hero animate-enter sm:grid-cols-[auto_1fr] sm:justify-items-start sm:text-left"
+      style={{
+        background: "linear-gradient(135deg, var(--color-brand-deep), var(--color-brand) 55%, var(--color-brand-2))",
+      }}
     >
       <div
         className="grid h-[150px] w-[150px] place-items-center rounded-full"
-        style={{ background: `conic-gradient(#fff ${result.scaled_score}%, rgba(255,255,255,.18) 0)` }}
+        style={{
+          background: `conic-gradient(var(--color-on-brand) ${result.scaled_score}%, color-mix(in srgb, var(--color-on-brand) 18%, transparent) 0)`,
+        }}
         role="img"
         aria-label={`${result.level} · ${result.scaled_score}/100`}
       >
-        <div className="grid h-[122px] w-[122px] place-items-center rounded-full bg-[#3f3aa8] text-center">
+        <div className="grid h-[122px] w-[122px] place-items-center rounded-full bg-brand-ring text-center">
           <div>
             <b className="block text-[2.7rem] leading-none tracking-tight">{result.level}</b>
             <span className="text-[0.78rem] opacity-85">{result.scaled_score}/100</span>
@@ -46,10 +50,10 @@ function Hero({ result, card, response }: { result: ResultData; card: Card; resp
       <div>
         <p className="text-[0.78rem] font-bold uppercase tracking-widest opacity-80">{t("result_eyebrow")}</p>
         <h1 className="mb-2 mt-1 text-[1.6rem] font-bold tracking-tight">{levelGroup(result.level)}</h1>
-        <p className="mb-3 leading-normal text-white/90">{card.confidence[0]}</p>
+        <p className="mb-3 leading-normal text-on-brand/90">{card.confidence[0]}</p>
         <ul className="flex flex-wrap justify-center gap-1.5 sm:justify-start">
           {pills.map((pill) => (
-            <li key={pill} className="rounded-full bg-white/15 px-3 py-1 text-[0.82rem] font-semibold">
+            <li key={pill} className="rounded-full bg-on-brand/15 px-3 py-1 text-[0.82rem] font-semibold">
               {pill}
             </li>
           ))}
@@ -68,7 +72,7 @@ function Scale({ result }: { result: ResultData }) {
       <h3>{t("scale_title")}</h3>
       <div className="relative pt-9" aria-hidden>
         <div className="absolute top-0 -translate-x-1/2 text-center" style={{ left: `${marker}%` }}>
-          <span className="inline-block rounded-md bg-ink px-2 py-0.5 text-[0.74rem] font-bold text-white">{t("you_are_here")}</span>
+          <span className="inline-block rounded-md bg-ink px-2 py-0.5 text-[0.74rem] font-bold text-on-brand">{t("you_are_here")}</span>
           <i className="mx-auto mt-0.5 block h-[22px] w-0.5 bg-ink" />
         </div>
         <div className="grid grid-cols-6 gap-[3px]">
@@ -104,7 +108,7 @@ function Probabilities({ result, card }: { result: ResultData; card: Card }) {
             <li key={level} className="grid grid-cols-[34px_1fr_48px] items-center gap-3 text-[0.9rem]">
               <b className={top ? "text-brand" : "text-ink"}>{level}</b>
               <span
-                className="h-2.5 overflow-hidden rounded-full bg-[#eef0f6]"
+                className="h-2.5 overflow-hidden rounded-full bg-track"
                 role="meter"
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -148,7 +152,7 @@ function Subskills({ result, card }: { result: ResultData; card: Card }) {
             <small className="mb-2 mt-1 block text-muted">
               {t("subskill_items", { n: score.n_items, pct: score.percent_correct })}
             </small>
-            <span className="block h-2.5 overflow-hidden rounded-full bg-[#eef0f6]">
+            <span className="block h-2.5 overflow-hidden rounded-full bg-track">
               <i className="block h-full rounded-full" style={{ width: `${score.percent_correct}%`, background: levelColor(score.level) }} />
             </span>
           </div>
@@ -167,7 +171,7 @@ function Tags({ card }: { card: Card }) {
     ) : (
       <ul className="flex flex-wrap gap-1.5">
         {lines.map((line) => (
-          <li key={line} className={`rounded-[10px] px-3 py-1.5 text-[0.88rem] font-semibold ${good ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
+          <li key={line} className={`rounded-chip px-3 py-1.5 text-[0.88rem] font-semibold ${good ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
             {line}
           </li>
         ))}
@@ -197,7 +201,7 @@ function Plan({ card }: { card: Card }) {
       <h3>{t("plan_title")}</h3>
       <ol className="grid gap-2.5">
         {card.action_plan.map((step, index) => (
-          <li key={step} className="relative rounded-[14px] border border-line py-3.5 pl-13 pr-4 text-[0.95rem] leading-normal text-ink-2">
+          <li key={step} className="relative rounded-tile border border-line py-3.5 pl-13 pr-4 text-[0.95rem] leading-normal text-ink-2">
             <span aria-hidden className="absolute left-3.5 top-3 grid h-7 w-7 place-items-center rounded-lg bg-brand-soft text-[0.85rem] font-extrabold text-brand">
               {index + 1}
             </span>
@@ -206,7 +210,7 @@ function Plan({ card }: { card: Card }) {
         ))}
       </ol>
       {card.notices.map((notice) => (
-        <p key={notice} className="mt-4 rounded-[14px] bg-warn-soft px-4 py-3 text-[0.9rem] text-warn">
+        <p key={notice} className="mt-4 rounded-tile bg-warn-soft px-4 py-3 text-[0.9rem] text-warn">
           {notice}
         </p>
       ))}
@@ -240,7 +244,7 @@ function Review({ card }: { card: Card }) {
                   <p className="my-1 text-ink" lang="en">
                     <Stem parts={stemFromText(m.question)} />
                   </p>
-                  <p className="text-red-700">
+                  <p className="text-danger">
                     {t("review_your_answer")}: {m.chosen}
                   </p>
                   <p className="text-ok" lang="en">
@@ -343,7 +347,7 @@ export function ResultView({ response, token, client }: Props) {
       <section className="panel">
         <h3>{t("copy_title")}</h3>
         <div className="flex items-start gap-2">
-          <p className="flex-1 rounded-xl bg-slate-50 px-3.5 py-3 font-mono text-[0.9rem] text-ink">{copyText}</p>
+          <p className="flex-1 rounded-xl bg-surface-2 px-3.5 py-3 font-mono text-[0.9rem] text-ink">{copyText}</p>
           <button type="button" className="btn-secondary min-h-11 px-3" onClick={() => void copy()} aria-label={t("copy_button")}>
             {copied ? <Check aria-hidden className="h-4 w-4 text-ok" /> : <Copy aria-hidden className="h-4 w-4" />}
             <span className="sr-only" aria-live="polite">
@@ -368,7 +372,7 @@ export function ResultView({ response, token, client }: Props) {
         </button>
       </section>
 
-      <p className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-[0.92rem] text-sky-900">
+      <p className="mt-4 rounded-2xl border border-info-line bg-info-soft px-4 py-3 text-[0.92rem] text-info">
         <b>{t("disclaimer_title")}.</b> {card.disclaimer}
       </p>
     </>

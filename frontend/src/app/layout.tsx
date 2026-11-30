@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/Toast";
 import { I18nProvider } from "@/i18n";
 
+// Self-hosted variable fonts (no CDN): Inter for text, JetBrains Mono for codes and shortcuts.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <ToastProvider>
             <a
               href="#main"
-              className="sr-only rounded-lg bg-white px-3 py-2 font-semibold focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+              className="sr-only rounded-lg bg-surface px-3 py-2 font-semibold focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
             >
               Skip to content
             </a>

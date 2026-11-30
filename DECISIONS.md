@@ -341,3 +341,29 @@ lock, or needing an external network service, paid API or new outside service, s
   public cache was considered and rejected for that reason).
 - Alternative rejected: a signed, self-contained token carrying the result (no table). It could not be revoked
   without a blocklist, and it would put the result in the URL.
+
+## Phase 5: design system
+
+- **Fonts** bundled with the app: `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono` (5.3.0,
+  pinned). Next.js copies the woff2 files into its own static assets (13 files, only the needed Unicode ranges are
+  fetched); a browser check confirms `Inter Variable` loads and the page makes no external request. Google Fonts and
+  CDNs stay out (offline operation, CSP `font-src 'self'`). Variable fonts were chosen over static weights: one file
+  per subset covers every weight the UI uses.
+- **Tokens** in `globals.css` (`@theme`): semantic colours (ink, ink-2, muted, subtle, line, surfaces, track,
+  brand, ok, warn, danger, info), a type scale (caption to display), radii (chip, control, tile, panel, card, hero),
+  elevation (card, raised, hero, pop) and motion (durations, easing, `enter` and `pop` keyframes). Components no longer
+  contain raw colour values; a script replaced every `bg-white`, `slate-*`, `red-*`, `sky-*` and hex literal with a
+  token, and a grep shows none left.
+- **Contrast** was measured, not assumed. Three pairs failed WCAG AA: muted text on the page background (4.45:1),
+  green strength chips (3.58:1) and muted text on the brand tint (4.26:1). Muted is now `#5f6b7d` (>= 4.83:1 on every
+  light surface), `ok` is `#047857` (5.21:1). Disabled controls use `subtle` (3.0:1; WCAG exempts disabled controls,
+  but they stay legible). Focus is a solid 2 px brand outline with a 2 px offset (6.3:1 on white) instead of a
+  45%-transparent ring.
+- **Dark theme** values exist under `[data-theme="dark"]` but nothing sets that attribute yet, so behaviour and
+  appearance stay light-only. Following `prefers-color-scheme` automatically was rejected for now: the result
+  hero, level colours and charts still need a dark review.
+- **Motion:** CSS only (cards and toasts enter with a 220 ms fade-up, dialogs scale in); no Framer Motion.
+  `prefers-reduced-motion` collapses every animation and transition.
+- Behaviour is unchanged: the 18 frontend tests and the e2e smoke test pass as before; screenshots refreshed. (A
+  first screenshot run hit the Docker stack still serving the old build on port 3000; those images were discarded and
+  the run repeated against the new build on port 3100.)

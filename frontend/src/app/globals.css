@@ -1,38 +1,153 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Components use only these (through Tailwind utilities such as `text-muted`, `bg-surface-2`,
+ * `rounded-card`, `shadow-raised`), never raw colour values, so a theme is a change of variables.
+ * Light is the default; the dark values below are ready and apply under [data-theme="dark"] (not switched on yet).
+ * Every text/background pair used is at least WCAG AA (4.5:1); see DECISIONS.md, Phase 5.
+ */
 @theme {
-  --color-ink: #0f172a;
-  --color-ink-2: #334155;
-  --color-muted: #64748b;
-  --color-line: #e6e8ef;
-  --color-bg: #f6f7fb;
-  --color-card: #ffffff;
+  /* Colour: neutrals */
+  --color-ink: #0f172a; /* body text, headings */
+  --color-ink-2: #334155; /* secondary text */
+  --color-muted: #5f6b7d; /* helper text: >= 4.8:1 on every light surface */
+  --color-subtle: #8b95a7; /* disabled controls, decorative marks (>= 3:1) */
+  --color-line: #e6e8ef; /* hairlines, card borders */
+  --color-line-strong: #cbd5e1; /* dashed placeholders, inputs at rest */
+  --color-bg: #f6f7fb; /* page */
+  --color-surface: #ffffff; /* cards */
+  --color-surface-2: #f8fafc; /* inset areas: passages, code */
+  --color-surface-3: #f1f5f9; /* badges, locked boxes */
+  --color-track: #e9ebf3; /* progress and bar tracks */
+
+  /* Colour: brand and status */
   --color-brand: #4f46e5;
   --color-brand-2: #7c3aed;
   --color-brand-soft: #eef2ff;
-  --color-ok: #059669;
+  --color-brand-line: #c7d2fe;
+  --color-brand-deep: #312e81;
+  --color-brand-ring: #3f3aa8;
+  --color-on-brand: #ffffff;
+  --color-ok: #047857;
   --color-ok-soft: #ecfdf5;
   --color-warn: #b45309;
   --color-warn-soft: #fffbeb;
-  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.06);
+  --color-warn-line: #fde68a;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-info: #0c4a6e;
+  --color-info-soft: #f0f9ff;
+  --color-info-line: #bae6fd;
+
+  /* Typography */
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --text-caption: 0.78rem;
+  --text-caption--line-height: 1.35;
+  --text-small: 0.88rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-lead: 1.1rem;
+  --text-lead--line-height: 1.6;
+  --text-title: 1.32rem;
+  --text-title--line-height: 1.5;
+  --text-h2: 1.65rem;
+  --text-h2--line-height: 1.2;
+  --text-display: clamp(2rem, 5vw, 3.1rem);
+  --text-display--line-height: 1.08;
+
+  /* Radius */
+  --radius-chip: 10px;
+  --radius-control: 12px;
+  --radius-tile: 14px;
+  --radius-panel: 18px;
   --radius-card: 20px;
+  --radius-hero: 24px;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px rgb(15 23 42 / 0.06);
+  --shadow-raised: 0 8px 20px rgb(79 70 229 / 0.28);
+  --shadow-raised-hover: 0 12px 26px rgb(79 70 229 / 0.34);
+  --shadow-hero: 0 20px 50px rgb(49 46 129 / 0.3);
+  --shadow-pop: 0 12px 32px rgb(15 23 42 / 0.18);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --animate-enter: enter var(--duration-base) var(--ease-out) both;
+  --animate-pop: pop var(--duration-base) var(--ease-out) both;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -48%) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+}
+
+/* Dark theme: ready, not enabled (set data-theme="dark" on <html> to use it). */
+[data-theme="dark"] {
+  --color-ink: #e2e8f0;
+  --color-ink-2: #cbd5e1;
+  --color-muted: #94a3b8;
+  --color-subtle: #64748b;
+  --color-line: #1e293b;
+  --color-line-strong: #334155;
+  --color-bg: #0b1020;
+  --color-surface: #111827;
+  --color-surface-2: #0f172a;
+  --color-surface-3: #1e293b;
+  --color-track: #1e293b;
+  --color-brand: #818cf8;
+  --color-brand-2: #a78bfa;
+  --color-brand-soft: #1e1b4b;
+  --color-brand-line: #3730a3;
+  --color-on-brand: #0b1020;
+  --color-ok: #34d399;
+  --color-ok-soft: #052e22;
+  --color-warn: #fbbf24;
+  --color-warn-soft: #2a1d05;
+  --color-warn-line: #78350f;
+  --color-danger: #f87171;
+  --color-danger-soft: #2a0b0b;
+  --color-info: #7dd3fc;
+  --color-info-soft: #082032;
+  --color-info-line: #0c4a6e;
+  color-scheme: dark;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    color-scheme: light;
   }
   body {
-    @apply font-sans text-ink antialiased;
+    @apply font-sans text-body text-ink antialiased;
     min-height: 100dvh;
     background:
-      radial-gradient(1100px 520px at 0% -8%, #e9ecff 0%, rgba(233, 236, 255, 0) 60%),
-      radial-gradient(900px 480px at 100% -4%, #f3e8ff 0%, rgba(243, 232, 255, 0) 55%),
+      radial-gradient(1100px 520px at 0% -8%, color-mix(in srgb, var(--color-brand-soft) 90%, transparent) 0%, transparent 60%),
+      radial-gradient(900px 480px at 100% -4%, color-mix(in srgb, var(--color-brand-2) 8%, transparent) 0%, transparent 55%),
       var(--color-bg);
   }
+  /* A solid, offset ring: >= 3:1 against every surface, never clipped by rounded corners. */
   :focus-visible {
-    outline: 3px solid rgba(79, 70, 229, 0.45);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -40,53 +155,54 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }
 
 /* Reusable building blocks (utilities so other classes can @apply them). */
 @utility card {
-  @apply rounded-[var(--radius-card)] border border-line bg-card;
-  box-shadow: var(--shadow-card);
+  @apply rounded-card border border-line bg-surface shadow-card;
 }
 @utility btn {
-  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 font-semibold
+    transition-[transform,box-shadow,background-color,border-color,color] duration-(--duration-fast)
     disabled:cursor-not-allowed;
 }
 @utility tag {
-  @apply rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-ink-2;
+  @apply rounded-full bg-surface-3 px-2.5 py-1 text-xs font-bold text-ink-2;
 }
 
 @layer components {
   .panel {
-    @apply card mt-4 p-5 sm:p-6;
+    @apply card mt-4 animate-enter p-5 sm:p-6;
   }
   .panel h3 {
     @apply mb-3.5 text-[1.05rem] font-bold text-ink;
   }
   .btn-primary {
-    @apply btn text-white;
+    @apply btn text-on-brand shadow-raised;
     background: linear-gradient(135deg, var(--color-brand), var(--color-brand-2));
-    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.28);
   }
   .btn-primary:hover:not(:disabled) {
+    @apply shadow-raised-hover;
     transform: translateY(-1px);
-    box-shadow: 0 12px 26px rgba(79, 70, 229, 0.34);
   }
   .btn-primary:disabled {
-    background: #c7cbe0;
+    background: var(--color-line-strong);
     box-shadow: none;
   }
   .btn-secondary {
-    @apply btn border border-line bg-white text-ink hover:border-indigo-200 hover:text-brand disabled:opacity-45;
+    @apply btn border border-line bg-surface text-ink hover:border-brand-line hover:text-brand disabled:opacity-45;
   }
   .btn-ghost {
     @apply inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted hover:text-ink;
   }
   .input {
-    @apply w-full rounded-xl border-[1.5px] border-line bg-white px-4 py-3 text-base outline-none
-      focus:border-brand focus:ring-4 focus:ring-indigo-500/10;
+    @apply w-full rounded-control border-[1.5px] border-line bg-surface px-4 py-3 text-base outline-none
+      focus:border-brand focus:ring-4 focus:ring-brand/15;
   }
   .tag-brand {
     @apply tag bg-brand-soft text-brand;
@@ -105,5 +221,9 @@
   }
   .gap-mark {
     @apply mx-1 inline-block min-w-18 -translate-y-1 border-b-[2.5px] border-brand;
+  }
+  .kbd {
+    @apply inline-grid min-w-5 place-items-center rounded-md border border-line-strong bg-surface px-1 font-mono
+      text-[0.72rem] font-semibold text-ink-2;
   }
 }

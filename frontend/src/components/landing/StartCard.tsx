@@ -95,7 +95,7 @@ export function StartCard() {
           {t("email_help")}
         </p>
         {error && (
-          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
+          <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-semibold text-danger">
             {error}
           </p>
         )}
