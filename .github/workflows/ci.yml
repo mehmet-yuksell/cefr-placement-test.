@@ -37,6 +37,8 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check .
+      - name: Format
+        run: ruff format --check .
       - name: Type-check (strict)
         run: mypy
       - name: Validate item bank

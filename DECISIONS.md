@@ -173,3 +173,56 @@ The architectural decisions are ADRs in `docs/adr/` (0001-0007). Judgement calls
 - The resume token moved from the URL (`?resume=`) to a signed, expiring JWT kept in `localStorage`, stored on the
   server as a hash of its id and rotated on every resume. Reason: URLs leak through history, logs and sharing; the
   rotation revokes stolen copies.
+
+## Plan: UX & measurement (2026-11-30, branch `feature/ux-and-measurement`)
+
+**Green gate** for every phase: `pytest`, `mypy --strict src`, `ruff check .`, `ruff format --check .`,
+`python tools/validate_bank.py`; plus `npm run typecheck|lint|test|build` when the frontend changes, and
+`export_frontend_contract.py` + `npm run gen:api` with `test_frontend_contract.py` green when the API schema changes.
+Every phase ends with a "Phase N" section here.
+
+**Baseline (Phase 0).** Before any change: 189 passed, 1 failed (stale `messages.json`), 8 skipped (PostgreSQL;
+run in Phase 8 against the compose database), pytest 22 s; mypy clean (40 files); ruff check clean; `ruff format
+--check` would reformat 54 files at the default 88 columns; bank valid; frontend 18 tests, typecheck, lint and build
+green (~40 s plus build).
+
+**Phase 0 fixes.** `footer_credit` moved from the generated `messages.json` into `placement/i18n.py` (text identical,
+code point for code point). `[tool.ruff] line-length = 120`, one value for lint and format (no other ruff, black or
+isort settings existed); `ruff format` applied once in a formatting-only commit (all 27 ASTs unchanged, 407 lint rules
+unchanged, `simulate.py --n 2000 --seed 42` output identical), listed in `.git-blame-ignore-revs`; CI runs
+`ruff format --check .`.
+
+**Phases.**
+1. *Redis rate limiting.* A `RateLimiter` protocol; the in-memory sliding window stays; a Redis implementation
+   (sorted set + Lua, atomic) is used when `PLACEMENT_REDIS_URL` is set. On any Redis failure: fall back to memory,
+   warn once, never a 500. Compose gets `redis:7-alpine` (health-checked, not published). Not cached: sessions and the
+   item bank (ADR 0001 stateless replay, ADR 0002 optimistic locking; the bank is already in process memory).
+   ADR 0007's X-Forwarded-For caveat still applies: a shared limiter is only as good as the client address it keys on.
+2. *Rapid-guess detection.* `PLACEMENT_RAPID_GUESS_MODE=off|flag|exclude`, default `off` (scores byte-identical).
+   Per-type thresholds in `config.py`. The time of the *first* view is stored in a new `first_response_time_s` column
+   (migration, never updated on changes), because `response_time_s` accumulates revisits. `exclude` drops fast answers
+   from the *final* EAP whether right or wrong; routing between stages is left as it is, so item selection and replay
+   stay independent of timing. `flag` only adds a flag and a warning. Simulations for the three modes go to `docs/`.
+3. *Listening infrastructure* behind `PLACEMENT_LISTENING_ENABLED` (default off: slot shares, engine and simulation
+   unchanged). `listening`/`LST` type and domain, `audio_path` on items and passages, validation of file existence and
+   duration, a server-side replay limit of 2, audio served from `data/audio/` with path-traversal protection. Only
+   1-2 synthetic, licence-free sample clips; no TTS, no real content.
+4. *Result API.* Top-3 error cards from `TagScore.residual` (respecting `TAG_MIN_ITEMS`) with the
+   `distractor_rationale` of the distractors actually chosen; fewer than 3 when data is thin. Revocable shares:
+   an opaque `share_id` = random id + HMAC tag (key derived from `PLACEMENT_SECRET_KEY`), stored in a new `shares`
+   table; `GET /api/verify/{share_id}` returns only level, scaled score, domain bands, date and test version, with an
+   explicit "estimate, not a certificate, identity not verified" statement.
+5. *Design system.* Inter and JetBrains Mono bundled through `@fontsource` (no CDN). Tailwind 4 tokens for colour,
+   type scale, spacing, radius and shadow; light first, dark ready. CSS-only motion with `prefers-reduced-motion`.
+   No behaviour change; screenshots refreshed.
+6. *Test screen.* Keys `1-4`/`A-D`, `5` unsure, `Enter` next (opens the part-end dialog at a part end, never skips
+   it), `Backspace`/`Shift+←` back; hints shown; all disabled while a dialog is open. Compact navigator without
+   overflow at 375 px. Audio player with at most 2 plays, no seeking or speed change, replay count sent to the server.
+7. *"English DNA" result screen.* Horizontal domain bars (no radar), probability distribution with the borderline
+   state, top-3 error cards, rapid-guess warning, share dialog (copy link, LinkedIn, revoke), `/verify/[shareId]` and an
+   `next/og` image with local fonts and the "estimated result" notice.
+8. *Final verification.* Full gate, `docker compose up --build` with Redis, `e2e_smoke.py`, the 8 PostgreSQL tests
+   against the compose database, README (TR/EN), ADR 0008, final report.
+
+**Stop rules.** Changing the default behaviour of 3PL/EAP, the cut scores or the `409 stage-confirmation-required`
+lock, or needing an external network service, paid API or new outside service, stops the work for a question.
