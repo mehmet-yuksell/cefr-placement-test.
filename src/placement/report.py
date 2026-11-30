@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from placement.config import CEFR_LEVELS, SUBSCORE_MIN_ITEMS
 from placement.i18n import can_do, level_group, t, tag_advice, tag_name
 from placement.models import UNSURE, Item, Result, TagScore
-from placement.scoring import DOMAINS, EffortSummary, strengths_and_focus
+from placement.scoring import EffortSummary, strengths_and_focus
 
 MIN_PROBABILITY_SHOWN = 0.05
 PLAN_TAGS = 3
@@ -75,8 +75,7 @@ def _confidence(result: Result, lang: str, test_length: int) -> list[str]:
 
 def _subskills(result: Result, lang: str) -> list[str]:
     lines = []
-    for domain in DOMAINS:
-        score = result.domain_scores[domain]
+    for domain, score in result.domain_scores.items():
         name = t(f"domain_{domain}", lang)
         if score.suppressed:
             lines.append(t("subskill_suppressed", lang, name=name, n=score.n_items, min=SUBSCORE_MIN_ITEMS))

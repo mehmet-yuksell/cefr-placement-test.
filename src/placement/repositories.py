@@ -48,6 +48,7 @@ class SessionRecord:
     flags: tuple[str, ...]
     resume_token_hash: str | None
     version: int
+    listening: bool = False
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,7 @@ class AnswerRecord:
     changes: int
     answered_at: datetime
     first_response_time_s: float | None = None
+    play_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class NewSession:
     test_length: int
     resume_token_hash: str
     started_at: datetime
+    listening: bool = False
 
     def seed_for(self, attempt_no: int) -> int:
         """A fixed base seed gives reproducible attempts (base + attempt); else the random seed."""
@@ -147,8 +150,9 @@ class AbstractSessionRepository(ABC):
         is_correct: bool,
         extra_time_s: float,
         changed_at: datetime,
+        play_count: int | None = None,
     ) -> SessionRecord:
-        """Change a stored answer in place; exposure is not counted again."""
+        """Change a stored answer in place; exposure is not counted again (``play_count`` if given)."""
 
     @abstractmethod
     def touch(self, session_id: str, expected_version: int, *, resume_token_hash: str, at: datetime) -> SessionRecord:
@@ -210,6 +214,18 @@ class AbstractItemRepository(ABC):
             return self.bank.passage(passage_id)
         except KeyError as exc:
             raise ItemNotFoundError(f"unknown passage {passage_id!r}") from exc
+
+    def audio_path(self, item: Item) -> str | None:
+        """The clip of a listening item: its own, or its audio passage's (relative to the audio directory)."""
+        if item.audio_path is not None:
+            return item.audio_path
+        if item.passage_id is not None:
+            return self.passage(item.passage_id).audio_path
+        return None
+
+    def has_listening(self) -> bool:
+        """Whether the bank has at least one active listening item."""
+        return any(item.type == "listening" and item.status != "retired" for item in self.bank.items)
 
     def contains(self, item_id: str) -> bool:
         """Whether the bank (still) has this item."""

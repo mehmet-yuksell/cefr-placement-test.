@@ -79,6 +79,17 @@ MAX_TAGS_LISTED = 3
 # Below this many answers no result is produced (abandoned early).
 MIN_ITEMS_FOR_RESULT = 10
 
+# --- Listening (behind PLACEMENT_LISTENING_ENABLED; off by default) -----------
+
+LISTENING_KIND: tuple[str, str] = ("listening", "listening")
+# Share of a test given to listening when it is enabled; the other kinds keep their proportions.
+LISTENING_SHARE = 0.20
+# A clip may be played at most this many times (enforced by the API, not only the player).
+MAX_AUDIO_PLAYS = 2
+# Accepted clip formats and lengths (seconds). WAV durations are measured; others must declare audio_duration_s.
+AUDIO_EXTENSIONS: tuple[str, ...] = (".wav", ".mp3", ".ogg")
+AUDIO_DURATION_RANGE_S: tuple[float, float] = (1.0, 120.0)
+
 # --- Rapid guessing (optional effort moderation; off by default) ---------------
 
 # An answer given faster than this on its *first* view counts as a rapid guess. The values are the shortest
@@ -89,6 +100,7 @@ RAPID_GUESS_THRESHOLDS_S: dict[str, float] = {
     "lexical_pragmatic": 2.5,
     "error_id": 3.0,
     "reading": 4.0,
+    "listening": 3.0,
 }
 # Above this share of rapid guesses the result carries a low-effort warning (modes "flag" and "exclude").
 RAPID_GUESS_WARN_SHARE = 0.20
@@ -116,6 +128,7 @@ SKILL_TAGS: dict[str, tuple[str, ...]] = {
         "Word formation",
     ),
     "reading": ("Main idea", "Detail", "Inference", "Vocabulary in context"),
+    "listening": ("Gist", "Detail", "Speaker attitude"),
 }
 
 
@@ -152,9 +165,18 @@ def stage_lengths(length: int = TEST_LENGTH) -> tuple[int, ...]:
     return tuple(split[i] for i in range(len(STAGE_WEIGHTS)))
 
 
-def slot_quotas(length: int = TEST_LENGTH) -> dict[tuple[str, str], int]:
+def slot_shares(listening: bool = False) -> dict[tuple[str, str], float]:
+    """Content shares per slot kind; with listening, it takes LISTENING_SHARE and the rest scale down."""
+    if not listening:
+        return dict(SLOT_SHARES)
+    shares = {kind: share * (1 - LISTENING_SHARE) for kind, share in SLOT_SHARES.items()}
+    shares[LISTENING_KIND] = LISTENING_SHARE
+    return shares
+
+
+def slot_quotas(length: int = TEST_LENGTH, listening: bool = False) -> dict[tuple[str, str], int]:
     """Return how many items of each (type, domain) slot kind a test contains."""
-    return apportion(length, SLOT_SHARES)
+    return apportion(length, slot_shares(listening))
 
 
 def routing_levels(n_items: int, weights: Mapping[str, int] | None = None) -> list[str]:

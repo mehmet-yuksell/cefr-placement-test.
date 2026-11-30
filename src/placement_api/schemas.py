@@ -50,6 +50,9 @@ class AnswerRequest(StrictModel):
     option_id: str = Field(min_length=1, max_length=64)
     response_time_ms: int = Field(ge=0, le=86_400_000)
     confirm_stage_end: bool = False
+    play_count: int | None = Field(
+        default=None, ge=0, le=100, description="Times the item's recording was played (listening items)."
+    )
 
 
 class FinishRequest(StrictModel):
@@ -162,6 +165,9 @@ class QuestionOut(OutModel):
     selected_option_id: str | None
     editable: bool
     is_current: bool
+    has_audio: bool = Field(description="A recording belongs to this item (GET /api/test/audio/{item_id}).")
+    max_plays: int | None
+    plays_used: int | None
 
     @classmethod
     def from_view(cls, q: QuestionView) -> QuestionOut:
@@ -179,6 +185,9 @@ class QuestionOut(OutModel):
             selected_option_id=q.selected_option_id,
             editable=q.editable,
             is_current=q.is_current,
+            has_audio=q.has_audio,
+            max_plays=q.max_plays,
+            plays_used=q.plays_used,
         )
 
 
@@ -409,6 +418,8 @@ class MetaResponse(OutModel):
     fixed_mode_available: bool
     admin_enabled: bool
     session_idle_ttl_s: int
+    listening_enabled: bool
+    max_audio_plays: int
 
 
 class HealthResponse(OutModel):

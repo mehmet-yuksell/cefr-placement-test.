@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     auto_migrate: bool = False
     # The validated item bank (JSON files). Containers set this explicitly.
     item_bank_dir: Path = DATA_DIR / "item_bank"
+    # Listening clips (audio_path values in the bank are relative to this directory).
+    audio_dir: Path = DATA_DIR / "audio"
 
     # Secrets. Multi-instance deployments must set PLACEMENT_SECRET_KEY (64+ hex characters) on every replica;
     # otherwise a key file is created on first use (single node only).
@@ -41,6 +43,8 @@ class Settings(BaseSettings):
     )
     # Rapid-guess handling: off (plain scores), flag (warn only) or exclude (drop rapid answers from the score).
     rapid_guess_mode: Literal["off", "flag", "exclude"] = "off"
+    # Listening module: off by default; when on, the bank must contain listening items.
+    listening_enabled: bool = False
     session_idle_ttl_minutes: int = Field(default=120, ge=5)
     token_ttl_hours: int = Field(default=24, ge=1, le=168)
     admin_token_ttl_minutes: int = Field(default=60, ge=5, le=1440)

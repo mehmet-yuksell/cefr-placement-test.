@@ -297,6 +297,54 @@
         }
       }
     },
+    "/api/test/audio/{item_id}": {
+      "get": {
+        "tags": [
+          "test"
+        ],
+        "summary": "The recording of a served listening item",
+        "operationId": "get_audio_api_test_audio__item_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/wav": {},
+              "audio/mpeg": {},
+              "audio/ogg": {}
+            }
+          },
+          "404": {
+            "description": "No recording"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/test/finish": {
       "post": {
         "tags": [
@@ -856,6 +904,20 @@
             "type": "boolean",
             "title": "Confirm Stage End",
             "default": false
+          },
+          "play_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Play Count",
+            "description": "Times the item's recording was played (listening items)."
           }
         },
         "additionalProperties": false,
@@ -1213,6 +1275,14 @@
           "session_idle_ttl_s": {
             "type": "integer",
             "title": "Session Idle Ttl S"
+          },
+          "listening_enabled": {
+            "type": "boolean",
+            "title": "Listening Enabled"
+          },
+          "max_audio_plays": {
+            "type": "integer",
+            "title": "Max Audio Plays"
           }
         },
         "type": "object",
@@ -1224,7 +1294,9 @@
           "default_language",
           "fixed_mode_available",
           "admin_enabled",
-          "session_idle_ttl_s"
+          "session_idle_ttl_s",
+          "listening_enabled",
+          "max_audio_plays"
         ],
         "title": "MetaResponse"
       },
@@ -1419,6 +1491,33 @@
           "is_current": {
             "type": "boolean",
             "title": "Is Current"
+          },
+          "has_audio": {
+            "type": "boolean",
+            "title": "Has Audio",
+            "description": "A recording belongs to this item (GET /api/test/audio/{item_id})."
+          },
+          "max_plays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Plays"
+          },
+          "plays_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plays Used"
           }
         },
         "type": "object",
@@ -1433,7 +1532,10 @@
           "options",
           "selected_option_id",
           "editable",
-          "is_current"
+          "is_current",
+          "has_audio",
+          "max_plays",
+          "plays_used"
         ],
         "title": "QuestionOut"
       },

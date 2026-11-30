@@ -20,18 +20,21 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import structlog
 
 from placement import engine
-from placement.config import MIN_ITEMS_FOR_RESULT, TEST_LENGTH
+from placement.config import MAX_AUDIO_PLAYS, MIN_ITEMS_FOR_RESULT, TEST_LENGTH
 from placement.engine import TestState
 from placement.errors import (
     AuthenticationError,
     ConcurrencyConflictError,
     FeatureDisabledError,
     InvalidStageTransitionError,
+    ItemNotFoundError,
     PermissionDeniedError,
+    PlayLimitExceededError,
     PreconditionFailedError,
     ResumableSessionExistsError,
     SessionClosedError,
@@ -91,6 +94,9 @@ class TestSettings:
     allow_fixed_mode: bool = False
     test_length: int = TEST_LENGTH
     rapid_guess_mode: RapidGuessMode = "off"
+    # Listening (PLACEMENT_LISTENING_ENABLED): a content quota for new sessions, clips served from audio_dir.
+    listening_enabled: bool = False
+    audio_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -163,6 +169,9 @@ class QuestionView:
     selected_option_id: str | None
     editable: bool
     is_current: bool
+    has_audio: bool = False
+    max_plays: int | None = None
+    plays_used: int | None = None
 
 
 @dataclass(frozen=True)
@@ -287,6 +296,7 @@ class TestService:
                 test_length=self._settings.test_length,
                 resume_token_hash=digest(issued.token_id),
                 started_at=self._clock.now(),
+                listening=self._settings.listening_enabled,
             )
         )
         structlog.contextvars.bind_contextvars(session_id=record.session_id, attempt_no=record.attempt_no)
@@ -311,6 +321,7 @@ class TestService:
         item = self._items.get(item_id)
         answered = snapshot.answers[pos.position] if pos.answered else None
         seed = record.seed
+        has_audio = self._items.audio_path(item) is not None
         return QuestionView(
             item_id=item.id,
             position=pos.position,
@@ -323,7 +334,29 @@ class TestService:
             selected_option_id=stored_option_id(item, seed, answered.chosen_option) if answered else None,
             editable=pos.editable and record.status == "in_progress",
             is_current=pos.item_id == snapshot.current_item_id and record.status == "in_progress",
+            has_audio=has_audio,
+            max_plays=MAX_AUDIO_PLAYS if has_audio else None,
+            plays_used=(answered.play_count or 0) if has_audio and answered else (0 if has_audio else None),
         )
+
+    def audio_file(self, record: SessionRecord, item_id: str) -> Path:
+        """The clip of an item served in this session, resolved safely inside the audio directory.
+
+        The path comes from the validated bank, never from the request, and is checked again here so a
+        bad bank entry cannot expose another file.
+        """
+        snapshot = self._load(record)
+        if item_id not in {p.item_id for p in snapshot.served}:
+            raise PermissionDeniedError(f"item {item_id} has not been served in this session")
+        relative = self._items.audio_path(self._items.get(item_id))
+        audio_dir = self._settings.audio_dir
+        if relative is None or audio_dir is None:
+            raise ItemNotFoundError(f"item {item_id} has no recording")
+        root = audio_dir.resolve()
+        path = (root / relative).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ItemNotFoundError(f"the recording of item {item_id} is not available")
+        return path
 
     def answer(
         self,
@@ -335,8 +368,12 @@ class TestService:
         response_time_ms: int,
         confirm_stage_end: bool = False,
         expected_version: int | None = None,
+        play_count: int | None = None,
     ) -> SessionSnapshot:
         """Answer the current item, or change an answer in the current stage.
+
+        ``play_count`` is how often the item's clip was played (listening only); more than
+        MAX_AUDIO_PLAYS is refused, whatever the player allowed.
 
         Idempotent: repeating a request whose answer is already stored returns
         the current snapshot without writing anything (safe client retries).
@@ -344,6 +381,7 @@ class TestService:
         snapshot = self._load(record)
         item = self._items.get(item_id)
         chosen = resolve_option(item, record.seed, option_id)
+        plays = self._check_plays(item, play_count)
         frontier = snapshot.answered
         if position < frontier and (snapshot.answers[position].item_id, snapshot.answers[position].chosen_option) == (
             item_id,
@@ -390,6 +428,7 @@ class TestService:
                     response_time_s=round(seconds, 2),
                     changes=0,
                     answered_at=now,
+                    play_count=plays,
                 ),
             )
             self._telemetry.answer_recorded(item_id=item_id, changed=False)
@@ -412,6 +451,7 @@ class TestService:
                 is_correct=item.is_correct(chosen),
                 extra_time_s=round(seconds, 2),
                 changed_at=now,
+                play_count=plays,
             )
             self._telemetry.answer_recorded(item_id=item_id, changed=True)
             log.info("answer_changed", position=position)
@@ -522,6 +562,7 @@ class TestService:
                 mode=record.mode,
                 length=record.test_length,
                 seen=self._sessions.seen_items(record.user_hash, before_attempt=record.attempt_no),
+                listening=record.listening,
             )
         if state is None:
             if not allow_unrecoverable:
@@ -540,6 +581,20 @@ class TestService:
             time_spent_s=round(sum(a.response_time_s for a in answers), 2),
             idle_expires_at=record.last_activity_at + self._settings.session_idle_ttl,
         )
+
+    def _check_plays(self, item: Item, play_count: int | None) -> int | None:
+        has_audio = self._items.audio_path(item) is not None
+        if not has_audio:
+            if play_count:
+                raise PlayLimitExceededError(f"item {item.id} has no recording to play")
+            return None
+        plays = play_count or 0
+        if plays > MAX_AUDIO_PLAYS:
+            raise PlayLimitExceededError(
+                f"the recording was played {plays} times; at most {MAX_AUDIO_PLAYS} are allowed",
+                extensions={"max_plays": MAX_AUDIO_PLAYS, "play_count": plays},
+            )
+        return plays
 
     def _rapid_markers(self, snapshot: SessionSnapshot) -> list[bool | None]:
         """Per scored answer: a rapid guess on its first view, not one, or unknown (None)."""

@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/test/audio/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The recording of a served listening item */
+        get: operations["get_audio_api_test_audio__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/test/finish": {
         parameters: {
             query?: never;
@@ -338,6 +355,11 @@ export interface components {
              * @default false
              */
             confirm_stage_end: boolean;
+            /**
+             * Play Count
+             * @description Times the item's recording was played (listening items).
+             */
+            play_count?: number | null;
         };
         /** CardOut */
         CardOut: {
@@ -468,6 +490,10 @@ export interface components {
             admin_enabled: boolean;
             /** Session Idle Ttl S */
             session_idle_ttl_s: number;
+            /** Listening Enabled */
+            listening_enabled: boolean;
+            /** Max Audio Plays */
+            max_audio_plays: number;
         };
         /** MissedItemOut */
         MissedItemOut: {
@@ -541,6 +567,15 @@ export interface components {
             editable: boolean;
             /** Is Current */
             is_current: boolean;
+            /**
+             * Has Audio
+             * @description A recording belongs to this item (GET /api/test/audio/{item_id}).
+             */
+            has_audio: boolean;
+            /** Max Plays */
+            max_plays: number | null;
+            /** Plays Used */
+            plays_used: number | null;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -981,6 +1016,46 @@ export interface operations {
             };
             /** @description If-Match does not match the session version */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audio_api_test_audio__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                    "audio/mpeg": unknown;
+                    "audio/ogg": unknown;
+                };
+            };
+            /** @description No recording */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

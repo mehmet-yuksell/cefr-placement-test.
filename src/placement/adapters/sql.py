@@ -26,6 +26,7 @@ from typing import cast
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     Dialect,
@@ -42,6 +43,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     event,
+    false,
     func,
     make_url,
     select,
@@ -126,6 +128,8 @@ sessions = Table(
     Column("engine_json", Text),
     Column("resume_token_hash", String(64)),
     Column("version", Integer, nullable=False, server_default="0"),
+    # Whether the session started with a listening quota (migration 0004); replay uses the same quotas.
+    Column("listening", Boolean, nullable=False, server_default=false()),
     Index("sessions_user", "user_hash"),
     Index("sessions_user_attempt", "user_hash", "attempt_no", unique=True),
     Index("sessions_status_activity", "status", "last_activity_at"),
@@ -146,6 +150,8 @@ responses = Table(
     Column("changes", Integer, nullable=False, server_default="0"),
     # Time of the first view only; never updated when the answer is changed (migration 0003).
     Column("first_response_time_s", Float),
+    # Clip plays reported with the answer (NULL for items without audio).
+    Column("play_count", Integer),
     PrimaryKeyConstraint("session_id", "position"),
 )
 
@@ -213,6 +219,7 @@ def _to_session(row: Row[tuple[object, ...]]) -> SessionRecord:
         flags=tuple(json.loads(str(m["flags_json"] or "[]"))),
         resume_token_hash=cast("str | None", m["resume_token_hash"]),
         version=int(cast(int, m["version"])),
+        listening=bool(m["listening"]),
     )
 
 
@@ -228,6 +235,7 @@ def _to_answer(row: Row[tuple[object, ...]]) -> AnswerRecord:
         response_time_s=float(cast(float, m["response_time_s"])),
         changes=int(cast(int, m["changes"])),
         first_response_time_s=cast("float | None", m["first_response_time_s"]),
+        play_count=cast("int | None", m["play_count"]),
         answered_at=cast(datetime, m["answered_at"]),
     )
 
@@ -322,6 +330,7 @@ class SqlSessionRepository(AbstractSessionRepository):
                             last_activity_at=new.started_at,
                             flags_json="[]",
                             resume_token_hash=new.resume_token_hash,
+                            listening=new.listening,
                             version=0,
                         )
                     )
@@ -385,6 +394,7 @@ class SqlSessionRepository(AbstractSessionRepository):
                             if answer.first_response_time_s is None
                             else answer.first_response_time_s
                         ),
+                        play_count=answer.play_count,
                     )
                 )
                 self._count_exposure(conn, answer.item_id)
@@ -403,6 +413,7 @@ class SqlSessionRepository(AbstractSessionRepository):
         is_correct: bool,
         extra_time_s: float,
         changed_at: datetime,
+        play_count: int | None = None,
     ) -> SessionRecord:
         with self._write() as conn:
             self._bump(conn, session_id, expected_version, changed_at)
@@ -419,6 +430,7 @@ class SqlSessionRepository(AbstractSessionRepository):
                     response_time_s=responses.c.response_time_s + max(0.0, extra_time_s),
                     answered_at=changed_at,
                     changes=responses.c.changes + 1,
+                    play_count=play_count if play_count is not None else responses.c.play_count,
                 )
             )
             if result.rowcount != 1:

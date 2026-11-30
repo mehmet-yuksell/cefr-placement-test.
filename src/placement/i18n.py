@@ -110,6 +110,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "domain_grammar": "Dilbilgisi",
         "domain_vocabulary": "Kelime bilgisi",
         "domain_reading": "Okuma",
+        "domain_listening": "Dinleme",
         # Plan, general steps
         "plan_read_basic": "Her gün 15 dakika, seviyenizin biraz üstündeki kısa ve basit metinler (kolaylaştırılmış hikâyeler, kısa haberler) okuyun.",
         "plan_read_independent": "Haftada 2–3 makale okuyun ve her birinden 5 kullanışlı ifadeyi örnek cümleleriyle not alın.",
@@ -223,6 +224,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "domain_grammar": "Grammar",
         "domain_vocabulary": "Vocabulary",
         "domain_reading": "Reading",
+        "domain_listening": "Listening",
         "plan_read_basic": "Read short, simple texts (graded readers, short news items) slightly above your level for 15 minutes a day.",
         "plan_read_independent": "Read 2–3 articles a week and note 5 useful phrases from each, with an example sentence.",
         "plan_read_proficient": "Read demanding texts (opinion pieces, reports) every week and summarise each in 3–4 sentences.",
@@ -345,6 +347,8 @@ TAG_NAMES: dict[str, dict[str, str]] = {
         "Detail": "Ayrıntı",
         "Inference": "Çıkarım",
         "Vocabulary in context": "Bağlamda sözcük anlamı",
+        "Gist": "Genel anlam (dinleme)",
+        "Speaker attitude": "Konuşmacının tutumu",
     },
     "en": {},
 }
@@ -372,6 +376,8 @@ TAG_ADVICE: dict[str, dict[str, str]] = {
         "Detail": "Kısa metinleri aklınızda bir soruyla okuyun ve yanıtı veren tam sözcüklerin altını çizin. (haftada 3 metin, ~30 dk)",
         "Inference": "Görüş yazılarında yazarın açıkça söylemeden ima ettiklerini ve bunu gösteren sözcükleri not edin. (haftada 2 metin, ~30 dk)",
         "Vocabulary in context": "Bilmediğiniz sözcüğün anlamını sözlüğe bakmadan önce bağlamdan tahmin edin; sonra tahmininizi kontrol edip nedenini not edin. (haftada 3 × 15 dk)",
+        "Gist": "Kısa bir podcast ya da haber bölümünü bir kez dinleyin ve duraklatmadan tek cümlelik bir özet yazın; sonra transkriptle karşılaştırın. (haftada 3 × 15 dk)",
+        "Speaker attitude": "Kısa diyaloglar dinleyin ve konuşmacının ne hissettiğini (memnun, şüpheci, kızgın) not edin; tonlamanın ipuçlarını transkriptte işaretleyin. (haftada 3 × 10 dk)",
     },
     "en": {
         "Tenses & aspect": "Once a week, write a short diary entry (8–10 sentences) mixing past simple, present perfect and future forms, then check each verb in a grammar reference. (about 30 min/week)",
@@ -394,6 +400,8 @@ TAG_ADVICE: dict[str, dict[str, str]] = {
         "Detail": "Read short texts with a question in mind and underline the exact words that answer it. (3 texts/week, about 30 min)",
         "Inference": "When reading opinion pieces, note what the writer implies without saying it, and the words that show it. (2 texts/week, about 30 min)",
         "Vocabulary in context": "Guess unknown words from context before using a dictionary, then check your guess and note why it was right or wrong. (3 × 15 min/week)",
+        "Gist": "Listen once to a short podcast or news segment and write a one-sentence summary without pausing, then compare it with the transcript. (3 × 15 min/week)",
+        "Speaker attitude": "Listen to short dialogues and note how each speaker feels (pleased, doubtful, annoyed); mark the intonation cues in the transcript. (3 × 10 min/week)",
     },
 }
 
@@ -473,6 +481,7 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "type_cloze": "Boşluk doldurma",
         "type_error_id": "Hatayı bulun",
         "type_reading": "Okuma",
+        "type_listening": "Dinleme",
         "type_lexical_pragmatic": "Kelime ve kullanım",
         "stage_1": "Isınma",
         "stage_2": "Uyarlama",
@@ -565,6 +574,7 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "type_cloze": "Fill the gap",
         "type_error_id": "Find the error",
         "type_reading": "Reading",
+        "type_listening": "Listening",
         "type_lexical_pragmatic": "Words and usage",
         "stage_1": "Warm-up",
         "stage_2": "Adapt",

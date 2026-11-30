@@ -13,8 +13,8 @@ from typing import Literal
 from placement.config import TEST_LENGTH
 
 CefrLevel = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
-ItemType = Literal["cloze", "error_id", "reading", "lexical_pragmatic"]
-Domain = Literal["grammar", "vocabulary", "reading"]
+ItemType = Literal["cloze", "error_id", "reading", "lexical_pragmatic", "listening"]
+Domain = Literal["grammar", "vocabulary", "reading", "listening"]
 ItemStatus = Literal["provisional", "calibrated", "retired"]
 SessionMode = Literal["adaptive", "fixed"]
 SessionStatus = Literal["in_progress", "completed", "abandoned", "timeout"]
@@ -43,6 +43,9 @@ class Passage:
     text: str
     status: ItemStatus = "provisional"
     version: int = 1
+    # An audio passage (listening) has a clip relative to data/audio/; its text is the transcript.
+    audio_path: str | None = None
+    audio_duration_s: float | None = None
 
     @property
     def word_count(self) -> int:
@@ -73,6 +76,9 @@ class Item:
     version: int
     instruction: str
     legacy_id: int | None = None
+    # A stand-alone listening item carries its own clip (relative to data/audio/).
+    audio_path: str | None = None
+    audio_duration_s: float | None = None
 
     @property
     def distractors(self) -> tuple[str, ...]:

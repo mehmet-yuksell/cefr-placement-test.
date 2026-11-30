@@ -287,3 +287,34 @@ lock, or needing an external network service, paid API or new outside service, s
 
   `exclude` removes the large negative bias for disengaged takers at almost no cost for engaged ones. The default
   stays `off` because the thresholds are not yet calibrated and changing default scoring needs the owner's decision.
+
+## Phase 3: listening infrastructure (behind `PLACEMENT_LISTENING_ENABLED`, default off)
+
+- **Schema** (docs/EXTENSIONS.md §a): item type `listening` (`LST`), domain `listening`, tags Gist / Detail /
+  Speaker attitude (TR/EN names and study advice). A listening item has its own `audio_path` or belongs to an audio
+  passage (a passage with `audio_path`; its text is an optional transcript). Paths are relative to `data/audio/`.
+- **Validation** (`validate_bank.py` / `load_bank`): the path must be relative, forward-slash, inside the audio
+  directory, with an allowed extension (.wav, .mp3, .ogg); the file must exist; the length must be 1-120 s. WAV
+  lengths are measured with the standard library (`wave`); other formats must declare `audio_duration_s`, because
+  measuring them would need a new dependency (ffprobe or mutagen). Only listening items may carry audio; reading
+  items need text passages. Empty transcripts are not reported as duplicate passage texts.
+- **Off means unchanged.** Quotas come from `slot_quotas(length, listening)`; with `False` the dict is identical to
+  before, and the engine never selects a unit whose kind has no quota, so a bank that *contains* listening items
+  behaves exactly like one without (tested seed by seed). Default simulation output is byte-identical. The listening
+  sub-score appears only when a session has listening items, so existing result cards are unchanged.
+- **On:** listening takes 20% of the test (6 of 28) and the other kinds keep their proportions. Starting the API with
+  listening on and no listening item in the bank stops it at startup with a clear `ConfigurationError`.
+- **Replay safety.** `sessions.listening` (migration 0004) records the quota a session started with; replay uses it,
+  so turning the setting on or off never breaks a test in progress.
+- **Play limit enforced by the server.** Answers carry `play_count`; above `MAX_AUDIO_PLAYS` (2), or any plays for
+  an item without audio, the API answers 422 `play-limit-exceeded`. The count is stored in `responses.play_count`.
+  Known limit: the server trusts the reported count (it cannot observe playback); a modified client could report
+  fewer plays. Counting audio downloads instead was rejected because browsers re-request ranges while playing.
+- **Serving.** `GET /api/test/audio/{item_id}` (session token required, only items already served, `private,
+  no-store`). The path comes from the validated bank, never from the request, and is resolved and checked against
+  the audio directory again before reading (a test forces a `../` entry and gets 404). The image copies `data/audio`.
+- **Migration note:** 0004 uses plain `ADD COLUMN`. In batch mode, SQLite rebuilt `sessions` and the rebuild failed
+  on the `responses` foreign key as soon as rows existed; a copy of the real local database (57 answers) upgrades.
+- **Samples:** `data/audio/samples/tone-a.wav` (2 s) and `tone-b.wav` (3 s), sine tones written by
+  `tools/make_sample_audio.py`, public domain, no speech. No TTS, no downloaded audio, no listening items in the
+  shipped bank; tests use a synthetic bank (`tests/listening_bank.py`).

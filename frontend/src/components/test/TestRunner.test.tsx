@@ -64,6 +64,9 @@ function question(itemId: string, selected: string | null = null): Question {
     selected_option_id: selected,
     editable: true,
     is_current: true,
+    has_audio: false,
+    max_plays: null,
+    plays_used: null,
   };
 }
 

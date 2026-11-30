@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from placement.errors import NotFoundError
 from placement.pdf import card_to_pdf
@@ -109,8 +109,27 @@ def answer(
         response_time_ms=body.response_time_ms,
         confirm_stage_end=body.confirm_stage_end,
         expected_version=version,
+        play_count=body.play_count,
     )
     return _session_response(SessionOut.from_snapshot(snapshot))
+
+
+AUDIO_TYPES = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg"}
+
+
+@router.get(
+    "/audio/{item_id}",
+    response_class=FileResponse,
+    summary="The recording of a served listening item",
+    responses={200: {"content": {t: {} for t in AUDIO_TYPES.values()}}, 404: {"description": "No recording"}},
+)
+def get_audio(item_id: str, record: SessionDep, container: ContainerDep) -> FileResponse:
+    path = container.tests.audio_file(record, item_id)
+    return FileResponse(
+        path,
+        media_type=AUDIO_TYPES.get(path.suffix.lower(), "application/octet-stream"),
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": "inline"},
+    )
 
 
 @router.post("/finish", response_model=SessionOut, summary="Close the test (abandon=true to stop early)")

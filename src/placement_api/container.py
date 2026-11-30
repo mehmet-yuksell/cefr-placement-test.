@@ -25,6 +25,10 @@ from placement_api.ratelimit import RateLimiter, build_limiter
 from placement_api.settings import Settings
 
 
+class ConfigurationError(RuntimeError):
+    """The settings cannot work together (raised at startup, before serving any request)."""
+
+
 @dataclass
 class Container:
     settings: Settings
@@ -53,7 +57,12 @@ def build_container(
     if settings.auto_migrate:
         upgrade_database(engine)
     sessions = SqlSessionRepository(engine)
-    items = items or BankItemRepository(load_bank(settings.item_bank_dir))
+    items = items or BankItemRepository(load_bank(settings.item_bank_dir, settings.audio_dir))
+    if settings.listening_enabled and not items.has_listening():
+        raise ConfigurationError(
+            "PLACEMENT_LISTENING_ENABLED is set but the item bank has no listening items; "
+            "add listening items (with clips in PLACEMENT_AUDIO_DIR) or turn listening off"
+        )
     key = master_key(settings)
     tokens = JwtTokenCodec(derive_key(key, "tokens"))
     telemetry = PrometheusTelemetry()
@@ -70,6 +79,8 @@ def build_container(
             token_ttl=settings.token_ttl,
             allow_fixed_mode=settings.allow_fixed_mode,
             rapid_guess_mode=settings.rapid_guess_mode,
+            listening_enabled=settings.listening_enabled,
+            audio_dir=settings.audio_dir,
         ),
     )
     admin = AdminService(

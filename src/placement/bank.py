@@ -10,25 +10,36 @@ from __future__ import annotations
 
 import json
 import re
+import wave
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from placement.config import ANCHOR_B, CEFR_LEVELS, MAX_B_ADJUSTMENT, SKILL_TAGS
+from placement.config import (
+    ANCHOR_B,
+    AUDIO_DURATION_RANGE_S,
+    AUDIO_EXTENSIONS,
+    CEFR_LEVELS,
+    MAX_B_ADJUSTMENT,
+    SKILL_TAGS,
+)
 from placement.models import SEGMENT_RE, Item, Passage, count_words
 
 DEFAULT_BANK_DIR = Path(__file__).resolve().parents[2] / "data" / "item_bank"
 PASSAGES_FILE = "passages.json"
 
-TYPE_CODES = {"cloze": "CLZ", "error_id": "ERR", "reading": "RDG", "lexical_pragmatic": "LEX"}
+TYPE_CODES = {"cloze": "CLZ", "error_id": "ERR", "reading": "RDG", "lexical_pragmatic": "LEX", "listening": "LST"}
 TYPE_DOMAINS = {
     "cloze": {"grammar", "vocabulary"},
     "error_id": {"grammar"},
     "reading": {"reading"},
     "lexical_pragmatic": {"vocabulary"},
+    "listening": {"listening"},
 }
+# Types whose items read or hear a longer input (a passage or a clip); their options may be long sentences.
+INPUT_TYPES = {"reading", "listening"}
 STATUSES = {"provisional", "calibrated", "retired"}
 
 MAX_EXPLANATION_WORDS = 60
@@ -64,7 +75,12 @@ ITEM_FIELDS: dict[str, tuple[type, ...]] = {
     "author_notes": (str,),
     "version": (int,),
 }
-OPTIONAL_ITEM_FIELDS: dict[str, tuple[type, ...]] = {"instruction": (str,), "legacy_id": (int,)}
+OPTIONAL_ITEM_FIELDS: dict[str, tuple[type, ...]] = {
+    "instruction": (str,),
+    "legacy_id": (int,),
+    "audio_path": (str,),
+    "audio_duration_s": _NUMBER,
+}
 PASSAGE_FIELDS: dict[str, tuple[type, ...]] = {
     "id": (str,),
     "cefr_level": (str,),
@@ -73,8 +89,10 @@ PASSAGE_FIELDS: dict[str, tuple[type, ...]] = {
     "status": (str,),
     "version": (int,),
 }
+OPTIONAL_PASSAGE_FIELDS: dict[str, tuple[type, ...]] = {"audio_path": (str,), "audio_duration_s": _NUMBER}
+DEFAULT_AUDIO_DIR = DEFAULT_BANK_DIR.parent / "audio"
 
-ITEM_ID_RE = re.compile(r"^(A1|A2|B1|B2|C1|C2)-(CLZ|ERR|RDG|LEX)-(\d{3})$")
+ITEM_ID_RE = re.compile(r"^(A1|A2|B1|B2|C1|C2)-(CLZ|ERR|RDG|LEX|LST)-(\d{3})$")
 PASSAGE_ID_RE = re.compile(r"^P-(A1|A2|B1|B2|C1|C2)-(\d{2})$")
 BLANK_RE = re.compile(r"_{3,}")
 FORBIDDEN_PATTERNS = (
@@ -101,6 +119,7 @@ DEFAULT_INSTRUCTIONS = {
     "error_id": "",
     "reading": "",
     "lexical_pragmatic": "Choose the best option.",
+    "listening": "Listen to the recording and choose the best answer.",
 }
 
 
@@ -242,9 +261,50 @@ def key_length_warnings(records: list[dict[str, Any]]) -> list[str]:
     return []
 
 
-def _validate_passage(record: dict[str, Any]) -> list[Issue]:
+def audio_duration(path: Path) -> float | None:
+    """Duration of a WAV file in seconds (measured with the standard library); None for other formats."""
+    if path.suffix.lower() != ".wav":
+        return None
+    with wave.open(str(path), "rb") as clip:
+        return clip.getnframes() / float(clip.getframerate())
+
+
+def validate_audio(audio_path: str, declared_s: float | None, audio_dir: Path) -> list[str]:
+    """Problems with a clip reference: unsafe path, wrong format, missing file or a length out of range.
+
+    The path must be relative, use forward slashes and stay inside ``audio_dir`` (no ``..``), so a bank
+    entry can never point a download at another file on the server.
+    """
+    parts = audio_path.split("/")
+    unsafe = not audio_path or "\\" in audio_path or audio_path.startswith("/") or ":" in audio_path
+    if unsafe or ".." in parts:
+        return [f"unsafe audio_path {audio_path!r}: use a relative path with forward slashes inside data/audio"]
+    if Path(audio_path).suffix.lower() not in AUDIO_EXTENSIONS:
+        return [f"audio_path must end in one of {', '.join(AUDIO_EXTENSIONS)}"]
+    file = audio_dir / audio_path
+    if not file.resolve().is_relative_to(audio_dir.resolve()):
+        return [f"audio_path {audio_path!r} leaves the audio directory"]
+    if not file.is_file():
+        return [f"audio file {audio_path!r} does not exist in {audio_dir.as_posix()}"]
+    try:
+        measured = audio_duration(file)
+    except (wave.Error, EOFError) as exc:
+        return [f"audio file {audio_path!r} is not a readable WAV file ({exc})"]
+    duration = measured if measured is not None else declared_s
+    if duration is None:
+        return [f"audio file {audio_path!r}: declare audio_duration_s (only WAV durations are measured)"]
+    problems: list[str] = []
+    if measured is not None and declared_s is not None and abs(measured - declared_s) > 0.5:
+        problems.append(f"audio_duration_s {declared_s} differs from the measured {measured:.1f} s")
+    low, high = AUDIO_DURATION_RANGE_S
+    if not low <= duration <= high:
+        problems.append(f"audio clip lasts {duration:.1f} s; must be {low:.0f}-{high:.0f} s")
+    return problems
+
+
+def _validate_passage(record: dict[str, Any], audio_dir: Path) -> list[Issue]:
     where = f"passages.json:{record.get('id', '?')}"
-    issues = _check_fields(record, PASSAGE_FIELDS, {}, where)
+    issues = _check_fields(record, PASSAGE_FIELDS, OPTIONAL_PASSAGE_FIELDS, where)
     if issues:
         return issues
     match = PASSAGE_ID_RE.match(record["id"])
@@ -258,17 +318,24 @@ def _validate_passage(record: dict[str, Any]) -> list[Issue]:
         issues.append(Issue(where, "unknown status"))
     if record["version"] < 1:
         issues.append(Issue(where, "version must be >= 1"))
-    words = count_words(record["text"])
-    low, high = PASSAGE_WORD_RANGE
-    if not low <= words <= high:
-        issues.append(Issue(where, f"passage has {words} words; must be {low}-{high}"))
+    if "audio_path" in record:
+        # An audio passage: the clip is the input; its text is an optional transcript of any length.
+        for message in validate_audio(record["audio_path"], record.get("audio_duration_s"), audio_dir):
+            issues.append(Issue(where, message))
+    else:
+        words = count_words(record["text"])
+        low, high = PASSAGE_WORD_RANGE
+        if not low <= words <= high:
+            issues.append(Issue(where, f"passage has {words} words; must be {low}-{high}"))
     found = VARIETY_SPELLING_RE.search(record["text"])
     if found:
         issues.append(Issue(where, f"variety-specific spelling '{found.group(0)}'"))
     return issues
 
 
-def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, dict[str, Any]]) -> list[Issue]:
+def _validate_item(
+    file_level: str, record: dict[str, Any], passages: dict[str, dict[str, Any]], audio_dir: Path
+) -> list[Issue]:
     where = f"{file_level.lower()}.json:{record.get('id', '?')}"
     issues = _check_fields(record, ITEM_FIELDS, OPTIONAL_ITEM_FIELDS, where)
     if issues:
@@ -336,7 +403,7 @@ def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, 
     for pattern in FORBIDDEN_PATTERNS:
         if any(pattern.search(t) for t in texts):
             err(f"forbidden option pattern: {pattern.pattern}")
-    negative_targets = [instruction] + ([record["question"]] if item_type == "reading" else [])
+    negative_targets = [instruction] + ([record["question"]] if item_type in INPUT_TYPES else [])
     if any(NEGATIVE_STEM_RE.search(t) for t in negative_targets):
         err("negative stem; capitalise an essential negation (NOT, EXCEPT)")
     for text in [*texts, record["explanation"]]:
@@ -348,7 +415,7 @@ def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, 
     explanation = record["explanation"]
     if count_words(explanation) > MAX_EXPLANATION_WORDS:
         err(f"explanation exceeds {MAX_EXPLANATION_WORDS} words")
-    if item_type != "reading":
+    if item_type not in INPUT_TYPES:
         for d in distractors:
             if count_words(d) <= NAMED_DISTRACTOR_MAX_WORDS and d.lower() not in explanation.lower():
                 err(f"explanation does not say why '{d}' is wrong")
@@ -371,8 +438,27 @@ def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, 
             err(f"reading item needs a valid passage_id (got {passage_id!r})")
         elif passages[passage_id].get("cefr_level") != level:
             err("passage level differs from item level")
+        elif "audio_path" in passages[passage_id]:
+            err("a reading item needs a text passage, not an audio passage")
+    elif item_type == "listening":
+        own_audio = "audio_path" in record
+        if passage_id is None and not own_audio:
+            err("a listening item needs its own audio_path or an audio passage")
+        elif passage_id is not None and own_audio:
+            err("a listening item takes its clip from the passage or from audio_path, not both")
+        elif passage_id is not None and passage_id not in passages:
+            err(f"listening item needs a valid passage_id (got {passage_id!r})")
+        elif passage_id is not None and "audio_path" not in passages[passage_id]:
+            err("a listening passage needs an audio_path")
+        elif passage_id is not None and passages[passage_id].get("cefr_level") != level:
+            err("passage level differs from item level")
+        if own_audio:
+            for message in validate_audio(record["audio_path"], record.get("audio_duration_s"), audio_dir):
+                err(message)
     elif passage_id is not None:
-        err("only reading items may have a passage_id")
+        err("only reading items and listening items may have a passage_id")
+    if item_type != "listening" and ("audio_path" in record or "audio_duration_s" in record):
+        err("only listening items may have audio")
 
     # Provisional parameters.
     b = record["difficulty_b"]
@@ -389,19 +475,23 @@ def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, 
     return issues
 
 
-def validate_raw(raw: RawBank) -> list[Issue]:
-    """Apply every bank rule to raw records and return the problems found."""
+def validate_raw(raw: RawBank, audio_dir: Path = DEFAULT_AUDIO_DIR) -> list[Issue]:
+    """Apply every bank rule to raw records and return the problems found.
+
+    ``audio_dir`` is where listening clips live (``audio_path`` values are relative to it).
+    """
     issues: list[Issue] = []
     passages: dict[str, dict[str, Any]] = {}
     passage_texts: Counter[str] = Counter()
     for record in raw.passages:
-        issues.extend(_validate_passage(record))
+        issues.extend(_validate_passage(record, audio_dir))
         pid = record.get("id")
         if isinstance(pid, str):
             if pid in passages:
                 issues.append(Issue("passages.json", f"duplicate passage id {pid}"))
             passages[pid] = record
-        if isinstance(record.get("text"), str):
+        # Empty transcripts (audio passages) are not duplicates of each other.
+        if isinstance(record.get("text"), str) and record["text"].strip():
             passage_texts[_normalise(record["text"])] += 1
     if any(n > 1 for n in passage_texts.values()):
         issues.append(Issue("passages.json", "duplicate passage text"))
@@ -411,7 +501,7 @@ def validate_raw(raw: RawBank) -> list[Issue]:
     valid_records = []
     passage_sizes: Counter[str] = Counter()
     for file_level, record in raw.items:
-        item_issues = _validate_item(file_level, record, passages)
+        item_issues = _validate_item(file_level, record, passages, audio_dir)
         issues.extend(item_issues)
         item_id = record.get("id")
         if item_id in seen_ids:
@@ -514,10 +604,13 @@ def build_bank(raw: RawBank) -> ItemBank:
     return ItemBank(items, passages)
 
 
-def load_bank(bank_dir: Path = DEFAULT_BANK_DIR) -> ItemBank:
-    """Read, validate and build the bank; raise if any rule is broken."""
+def load_bank(bank_dir: Path = DEFAULT_BANK_DIR, audio_dir: Path | None = None) -> ItemBank:
+    """Read, validate and build the bank; raise if any rule is broken.
+
+    Listening clips are looked up in ``audio_dir`` (default: ``audio/`` next to the bank directory).
+    """
     raw, issues = read_raw_bank(bank_dir)
-    issues += validate_raw(raw)
+    issues += validate_raw(raw, audio_dir if audio_dir is not None else bank_dir.parent / "audio")
     if issues:
         raise BankValidationError(issues)
     return build_bank(raw)

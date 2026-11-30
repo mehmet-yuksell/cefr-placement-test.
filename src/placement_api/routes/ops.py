@@ -6,7 +6,7 @@ import structlog
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
-from placement.config import MIN_ITEMS_FOR_RESULT, TEST_LENGTH, stage_lengths
+from placement.config import MAX_AUDIO_PLAYS, MIN_ITEMS_FOR_RESULT, TEST_LENGTH, stage_lengths
 from placement.i18n import DEFAULT_LANGUAGE
 from placement_api.deps import ContainerDep
 from placement_api.schemas import HealthResponse, MetaResponse, ReadinessResponse
@@ -62,4 +62,6 @@ def meta(container: ContainerDep) -> MetaResponse:
         fixed_mode_available=settings.allow_fixed_mode,
         admin_enabled=container.admin.enabled,
         session_idle_ttl_s=settings.session_idle_ttl_minutes * 60,
+        listening_enabled=settings.listening_enabled,
+        max_audio_plays=MAX_AUDIO_PLAYS,
     )

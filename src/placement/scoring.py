@@ -43,6 +43,7 @@ GRID: tuple[float, ...] = tuple(
     THETA_GRID_MIN + i * (THETA_GRID_MAX - THETA_GRID_MIN) / (THETA_GRID_POINTS - 1) for i in range(THETA_GRID_POINTS)
 )
 DOMAINS: tuple[str, ...] = ("grammar", "vocabulary", "reading")
+OPTIONAL_DOMAINS: tuple[str, ...] = ("listening",)
 
 
 class InsufficientDataError(ValueError):
@@ -170,9 +171,14 @@ def scaled_score(theta: float) -> int:
 
 
 def domain_scores(responses: Sequence[ScoredResponse]) -> dict[str, DomainScore]:
-    """Per-domain sub-scores; a band is given only with enough items."""
+    """Per-domain sub-scores; a band is given only with enough items.
+
+    Listening gets a sub-score only when the session contains listening items, so results without listening
+    are exactly what they were before the listening module existed.
+    """
     scores = {}
-    for domain in DOMAINS:
+    present = {r.domain for r in responses}
+    for domain in (*DOMAINS, *(d for d in OPTIONAL_DOMAINS if d in present)):
         subset = [r for r in responses if r.domain == domain]
         n_correct = sum(r.correct for r in subset)
         if len(subset) >= SUBSCORE_MIN_ITEMS:

@@ -14,6 +14,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PLACEMENT_ITEM_BANK_DIR=/app/data/item_bank \
+    PLACEMENT_AUDIO_DIR=/app/data/audio \
     PLACEMENT_KEY_FILE=/app/runtime/secret.key \
     PLACEMENT_DATABASE_URL=sqlite:////app/runtime/placement.db
 RUN useradd --system --uid 10001 --create-home --home-dir /app app
@@ -21,6 +22,7 @@ WORKDIR /app
 COPY --from=build /wheels /wheels
 RUN pip install --no-index --find-links=/wheels placement && rm -rf /wheels
 COPY --chown=app:app data/item_bank ./data/item_bank
+COPY --chown=app:app data/audio ./data/audio
 RUN mkdir -p /app/runtime && chown app:app /app/runtime
 USER app
 EXPOSE 8000

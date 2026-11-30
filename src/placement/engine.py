@@ -55,6 +55,7 @@ from placement.models import Item
 from placement.scoring import ScoredResponse, eap, early_stop_reached
 
 READING_KIND = "reading/reading"
+LISTENING_KIND = "listening/listening"
 MIN_PASSAGE_SIZE = 2
 
 
@@ -89,7 +90,8 @@ def bank_units(bank: ItemBank) -> tuple[Unit, ...]:
         items = [i for i in bank.passage_items(passage.id) if i.status != "retired"]
         if items:
             mean_b = sum(i.difficulty_b for i in items) / len(items)
-            units.append(Unit(passage.id, READING_KIND, tuple(i.id for i in items), mean_b))
+            # A text passage is a reading unit; an audio passage carries listening items.
+            units.append(Unit(passage.id, kind_of(items[0]), tuple(i.id for i in items), mean_b))
     return tuple(units)
 
 
@@ -110,6 +112,7 @@ class TestState:
     targets: list[float | None]
     seen: dict[str, int] = field(default_factory=dict)
     early_stop: bool = EARLY_STOP_ENABLED
+    listening: bool = False
     selected: list[str] = field(default_factory=list)
     answers: list[bool] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
@@ -141,6 +144,7 @@ def new_test(
     seen: dict[str, int] | None = None,
     early_stop: bool = EARLY_STOP_ENABLED,
     routing_weights: dict[str, int] | None = None,
+    listening: bool = False,
 ) -> TestState:
     """Plan a new test.
 
@@ -152,6 +156,8 @@ def new_test(
         seen: Item id -> attempt number for the user's earlier attempts.
         early_stop: Enable the optional posterior-probability stopping rule.
         routing_weights: Override the routing-stage level mix (experiments only).
+        listening: Give listening a content quota (PLACEMENT_LISTENING_ENABLED). Without it, listening
+            units are never selected, so a bank with listening items behaves exactly like one without.
     """
     if mode not in ("adaptive", "fixed"):
         raise ValueError(f"unknown mode {mode!r}")
@@ -163,7 +169,7 @@ def new_test(
     else:
         targets = [ANCHOR_B[lvl] for lvl in routing_levels(sizes[0], routing_weights)]
         targets += [None] * (length - sizes[0])
-    quotas = {f"{t}/{d}": n for (t, d), n in slot_quotas(length).items()}
+    quotas = {f"{t}/{d}": n for (t, d), n in slot_quotas(length, listening).items()}
     return TestState(
         mode=mode,
         seed=seed,
@@ -173,6 +179,7 @@ def new_test(
         targets=targets,
         seen=dict(seen or {}),
         early_stop=early_stop,
+        listening=listening,
     )
 
 
@@ -285,6 +292,7 @@ def replay(
     length: int = TEST_LENGTH,
     seen: dict[str, int] | None = None,
     early_stop: bool = EARLY_STOP_ENABLED,
+    listening: bool = False,
 ) -> TestState | None:
     """Rebuild a test in progress from its stored answers.
 
@@ -292,7 +300,7 @@ def replay(
     and the answers, so replaying them reproduces the same item sequence.
     Returns None if the stored items no longer match (e.g. the bank changed).
     """
-    state = new_test(bank, seed=seed, mode=mode, length=length, seen=seen, early_stop=early_stop)
+    state = new_test(bank, seed=seed, mode=mode, length=length, seen=seen, early_stop=early_stop, listening=listening)
     for item_id, correct in answers:
         item = current_item(state, bank)
         if item is None or item.id != item_id:
@@ -336,7 +344,10 @@ def _select_unit(state: TestState, bank: ItemBank) -> Unit | None:
     open_kinds = sorted((k for k, r in remaining.items() if r > 0), key=lambda k: (-deficit[k], rng.random()))
 
     used = set(state.selected)
-    available = [u for u in bank_units(bank) if u.size <= room and not used.intersection(u.item_ids)]
+    # Kinds without a quota (listening when it is disabled) are never selected, not even as a relaxation.
+    available = [
+        u for u in bank_units(bank) if u.kind in state.quotas and u.size <= room and not used.intersection(u.item_ids)
+    ]
     unit_seen = {
         u.id: max(state.seen[i] for i in u.item_ids if i in state.seen)
         for u in available

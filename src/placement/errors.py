@@ -91,6 +91,13 @@ class InvalidAnswerError(PlacementDomainError):
     title = "The chosen option does not belong to this item"
 
 
+class PlayLimitExceededError(InvalidAnswerError):
+    """An answer reports more clip plays than allowed (or plays for an item without audio)."""
+
+    code = "play-limit-exceeded"
+    title = "The recording may be played at most twice"
+
+
 class ConcurrencyConflictError(PlacementDomainError):
     """Another request changed the session first (optimistic-lock failure)."""
 
