@@ -622,6 +622,7 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "status_completed": "Tamamlandı",
         "status_abandoned": "Yarıda bırakıldı",
         "status_timeout": "Süresi doldu",
+        "footer_credit": "Mehmet Yüksel · 2026",
     },
     "en": {
         "loading": "Loading…",
@@ -654,6 +655,7 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "status_completed": "Completed",
         "status_abandoned": "Abandoned",
         "status_timeout": "Timed out",
+        "footer_credit": "Mehmet Yüksel · 2026",
     },
 }
 for _lang, _table in _APP_STRINGS.items():
