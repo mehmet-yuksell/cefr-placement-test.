@@ -50,7 +50,9 @@ describe("frontend-only strings", () => {
   it("define the same keys and placeholders in both languages", () => {
     expect(Object.keys(uiStrings.tr).sort()).toEqual(Object.keys(uiStrings.en).sort());
     for (const k of Object.keys(uiStrings.tr) as (keyof typeof uiStrings.tr)[]) {
-      expect(uiStrings.tr[k].match(/\{\w+\}/g) ?? []).toEqual(uiStrings.en[k].match(/\{\w+\}/g) ?? []);
+      // Word order differs between the languages, so compare the placeholders as sets.
+      const placeholders = (text: string) => [...(text.match(/\{\w+\}/g) ?? [])].sort();
+      expect(placeholders(uiStrings.tr[k])).toEqual(placeholders(uiStrings.en[k]));
     }
   });
 });

@@ -75,6 +75,8 @@ services:
     image: placement-web:local
     environment:
       API_ORIGIN: http://api:8000
+      # Public address of the site (absolute links in shared-result previews).
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
     depends_on:
       api:
         condition: service_healthy

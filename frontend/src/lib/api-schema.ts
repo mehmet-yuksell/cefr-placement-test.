@@ -452,6 +452,11 @@ export interface components {
             level: string | null;
             /** Suppressed */
             suppressed: boolean;
+            /**
+             * Position Pct
+             * @description Domain theta on the A1-C2 scale (0-100); None when suppressed.
+             */
+            position_pct: number | null;
         };
         /**
          * EffortOut

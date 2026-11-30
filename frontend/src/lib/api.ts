@@ -19,6 +19,10 @@ export type Meta = Schemas["MetaResponse"];
 export type AdminSessions = Schemas["AdminSessionsResponse"];
 export type Exposure = Schemas["ExposureOut"];
 export type Token = Schemas["TokenResponse"];
+export type Share = Schemas["ShareOut"];
+export type Verified = Schemas["VerifyOut"];
+export type ErrorCard = Schemas["ErrorCardOut"];
+export type DomainScore = Schemas["DomainScoreOut"];
 export type Lang = "tr" | "en";
 
 export interface Problem {
@@ -53,7 +57,7 @@ export const NETWORK_ERROR = "network-error";
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 
 export interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   token?: string | null;
   body?: unknown;
   headers?: Record<string, string>;
@@ -172,6 +176,11 @@ export function createClient(config: ClientConfig = {}) {
     },
     audio: async (token: string, itemId: string) =>
       (await raw(`/api/test/audio/${encodeURIComponent(itemId)}`, { token, headers: { Accept: "audio/*" } })).blob(),
+    share: (token: string, sessionId: string) =>
+      json<Share>(`/api/results/${encodeURIComponent(sessionId)}/share`, { method: "POST", token, body: { consent: true } }),
+    revokeShare: async (token: string, sessionId: string) => {
+      await raw(`/api/results/${encodeURIComponent(sessionId)}/share`, { method: "DELETE", token, retries: 2 });
+    },
     adminLogin: (password: string) => json<Token>("/api/admin/login", { method: "POST", body: { password } }),
     adminSessions: (token: string, limit: number, offset: number) =>
       json<AdminSessions>(`/api/admin/sessions?limit=${limit}&offset=${offset}`, { token }),

@@ -145,6 +145,32 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         assert download.value.suggested_filename == "result-card-tr.pdf", download.value.suggested_filename
         page.get_by_role("button", name="EN", exact=True).click()
         expect(page.get_by_role("button", name="Download result card as PDF")).to_be_visible()
+        page.get_by_role("button", name="TR", exact=True).click()
+
+        # Share: consent, link, public verification page with its OpenGraph image, then revoke -> 404.
+        page.get_by_role("button", name=re.compile("Sonucu paylaş")).click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog.get_by_role("button", name="Bağlantı oluştur")).to_be_disabled()
+        dialog.get_by_role("checkbox").check()
+        dialog.get_by_role("button", name="Bağlantı oluştur").click()
+        link = page.get_by_role("textbox", name="Paylaşım bağlantısı")
+        expect(link).to_have_value(re.compile(r"/verify/[A-Za-z0-9_-]{38}$"))
+        verify_url = link.input_value()
+        shot(page, "08-result-shared")
+        public = context.new_page()
+        public.goto(verify_url)
+        expect(public.get_by_role("note")).to_contain_text("resmî sertifika değildir")
+        expect(public.get_by_text("Tahmini CEFR seviyesi")).to_be_visible()
+        og = public.locator('meta[property="og:image"]').get_attribute("content")
+        assert og and "opengraph-image" in og, og
+        image = public.request.get(og)
+        assert image.status == 200 and image.headers["content-type"] == "image/png", image.status
+        shot(public, "09-verify")
+        page.get_by_role("button", name=re.compile("Paylaşımı geri al")).click()
+        expect(page.get_by_role("button", name=re.compile("Sonucu paylaş"))).to_be_visible()
+        gone = public.goto(verify_url)
+        assert gone is not None and gone.status == 404, gone.status if gone else None
+        public.close()
 
         phone = browser.new_context(viewport={"width": 375, "height": 812}, is_mobile=True)
         mobile = phone.new_page()

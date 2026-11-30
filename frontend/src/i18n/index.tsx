@@ -2,25 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { pyFormat, type FormatValues } from "./format";
-import messages from "./messages.json";
-import { uiStrings, type UiKey } from "./ui";
+import { catalogues, DEFAULT_LANG, isLang, levelGroupFor, translate, type Lang, type MessageKey } from "./core";
+import type { FormatValues } from "./format";
 
-export type Lang = "tr" | "en";
-export const LANGS: readonly Lang[] = ["tr", "en"];
-export const DEFAULT_LANG: Lang = "tr";
+export { DEFAULT_LANG, LANGS, translate } from "./core";
+export type { Lang, MessageKey } from "./core";
+
 const STORAGE_KEY = "placement.lang";
-
-type Catalogue = (typeof messages)["tr"];
-const catalogues: Record<Lang, Catalogue> = messages;
-
-/** Backend strings (messages.json, from placement/i18n.py) or frontend-only strings (ui.ts). */
-export type MessageKey = keyof Catalogue["strings"] | UiKey;
-
-const strings: Record<Lang, Record<MessageKey, string>> = {
-  tr: { ...catalogues.tr.strings, ...uiStrings.tr },
-  en: { ...catalogues.en.strings, ...uiStrings.en },
-};
 
 export interface I18n {
   lang: Lang;
@@ -31,20 +19,13 @@ export interface I18n {
   faq: readonly { q: string; a: string }[];
 }
 
-export function translate(lang: Lang, key: MessageKey, values?: FormatValues): string {
-  return pyFormat(strings[lang][key], values);
-}
-
-function isLang(value: unknown): value is Lang {
-  return value === "tr" || value === "en";
-}
-
 const I18nContext = createContext<I18n | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
+export function I18nProvider({ children, initialLang }: { children: ReactNode; initialLang?: Lang }) {
+  const [lang, setLangState] = useState<Lang>(initialLang ?? DEFAULT_LANG);
 
   useEffect(() => {
+    if (initialLang !== undefined) return; // the page chose the language (e.g. ?lang= on a shared result)
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       // Restoring a persisted preference after hydration is the intended pattern here.
@@ -53,7 +34,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* storage blocked: keep the default */
     }
-  }, []);
+  }, [initialLang]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -70,13 +51,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<I18n>(() => {
     const catalogue = catalogues[lang];
-    const groups: Record<string, string> = catalogue.levelGroups;
     const short: Record<string, string> = catalogue.cefrShort;
     return {
       lang,
       setLang,
       t: (key, values) => translate(lang, key, values),
-      levelGroup: (level) => groups[level] ?? level,
+      levelGroup: (level) => levelGroupFor(lang, level),
       cefrShort: (level) => short[level] ?? "",
       faq: catalogue.faq,
     };

@@ -206,6 +206,7 @@ class DomainScoreOut(OutModel):
     se: float | None
     level: str | None
     suppressed: bool
+    position_pct: float | None = Field(description="Domain theta on the A1-C2 scale (0-100); None when suppressed.")
 
 
 class ScaleOut(OutModel):
@@ -338,6 +339,7 @@ def _result_out(r: Result, lang: Lang) -> ResultOut:
                 se=d.se,
                 level=d.level,
                 suppressed=d.suppressed,
+                position_pct=theta_to_percent(d.theta) if d.theta is not None and not d.suppressed else None,
             )
             for d in r.domain_scores.values()
         ],

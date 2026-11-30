@@ -9,6 +9,18 @@ import { stemFromText, Stem } from "@/components/Stem";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n";
 import type { ApiClient, Card, ResultData, ResultResponse } from "@/lib/api";
+
+import { DomainBars } from "./DomainBars";
+import { ErrorCards } from "./ErrorCards";
+import { ShareSection } from "./ShareSection";
+
+type Effort = NonNullable<ResultResponse["effort"]>;
+
+/** The backend appends the low-effort notices last: one, plus one more in exclude mode. */
+function lowEffortNotices(effort: ResultResponse["effort"]): number {
+  if (!effort?.low_effort) return 0;
+  return effort.mode === "exclude" ? 2 : 1;
+}
 import { LEVELS, levelColor } from "@/lib/levels";
 import { errorMessage } from "@/lib/problems";
 
@@ -97,16 +109,32 @@ function Scale({ result }: { result: ResultData }) {
 
 function Probabilities({ result, card }: { result: ResultData; card: Card }) {
   const { t, lang } = useI18n();
+  const border = result.borderline_with;
+  const pair = border ? [result.level, border].sort((a, b) => LEVELS.indexOf(a as never) - LEVELS.indexOf(b as never)) : null;
   return (
     <section className="panel">
-      <h3>{t("prob_title")}</h3>
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="!mb-0">{t("prob_title")}</h3>
+        {pair && (
+          <span className="rounded-full border border-warn-line bg-warn-soft px-3 py-1 text-small font-bold text-warn" data-testid="borderline">
+            {t("borderline_badge", { a: pair[0] ?? "", b: pair[1] ?? "" })}
+          </span>
+        )}
+      </div>
+      {pair && <p className="-mt-1 mb-3 text-small text-ink-2">{t("borderline_explain")}</p>}
       <ul className="grid gap-2">
         {LEVELS.map((level) => {
           const p = result.level_probabilities[level] ?? 0;
           const top = level === result.level;
+          const near = level === border;
           return (
-            <li key={level} className="grid grid-cols-[34px_1fr_48px] items-center gap-3 text-[0.9rem]">
-              <b className={top ? "text-brand" : "text-ink"}>{level}</b>
+            <li
+              key={level}
+              data-level={level}
+              data-highlight={top ? "headline" : near ? "borderline" : undefined}
+              className={`grid grid-cols-[34px_1fr_48px] items-center gap-3 rounded-chip px-1 text-[0.9rem] ${near ? "bg-warn-soft" : ""}`}
+            >
+              <b className={top ? "text-brand" : near ? "text-warn" : "text-ink"}>{level}</b>
               <span
                 className="h-2.5 overflow-hidden rounded-full bg-track"
                 role="meter"
@@ -117,7 +145,9 @@ function Probabilities({ result, card }: { result: ResultData; card: Card }) {
               >
                 <i className="block h-full rounded-full" style={{ width: `${p * 100}%`, background: levelColor(level) }} />
               </span>
-              <em className={`text-right font-semibold not-italic ${top ? "text-brand" : "text-muted"}`}>{percent(p, lang)}</em>
+              <em className={`text-right font-semibold not-italic ${top ? "text-brand" : near ? "text-warn" : "text-muted"}`}>
+                {percent(p, lang)}
+              </em>
             </li>
           );
         })}
@@ -133,32 +163,28 @@ function Probabilities({ result, card }: { result: ResultData; card: Card }) {
   );
 }
 
-function Subskills({ result, card }: { result: ResultData; card: Card }) {
+function Dna({ result, card }: { result: ResultData; card: Card }) {
   const { t } = useI18n();
   return (
-    <section className="panel">
-      <h3>{t("subskills_title")}</h3>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {result.domain_scores.map((score) => (
-          <div key={score.domain} className="rounded-2xl border border-line p-4">
-            <h4 className="mb-2 text-[0.9rem] font-bold text-muted">{score.label}</h4>
-            {score.suppressed || !score.level ? (
-              <p className="font-bold text-muted">{t("subskill_hidden")}</p>
-            ) : (
-              <p className="text-[1.6rem] font-extrabold tracking-tight" style={{ color: levelColor(score.level) }}>
-                {score.level}
-              </p>
-            )}
-            <small className="mb-2 mt-1 block text-muted">
-              {t("subskill_items", { n: score.n_items, pct: score.percent_correct })}
-            </small>
-            <span className="block h-2.5 overflow-hidden rounded-full bg-track">
-              <i className="block h-full rounded-full" style={{ width: `${score.percent_correct}%`, background: levelColor(score.level) }} />
-            </span>
-          </div>
-        ))}
-      </div>
+    <section className="panel" aria-labelledby="dna-title">
+      <h3 id="dna-title">{t("dna_title")}</h3>
+      <p className="-mt-2 mb-4 text-small text-muted">{t("dna_sub")}</p>
+      <DomainBars
+        domains={result.domain_scores}
+        labels={{ notEnough: t("dna_not_enough"), correct: (c, n) => t("dna_correct", { c, n }) }}
+      />
       <p className="mt-3 text-[0.88rem] text-muted">{card.subskill_note}</p>
+    </section>
+  );
+}
+
+function EffortWarning({ effort }: { effort: Effort }) {
+  const { t } = useI18n();
+  return (
+    <section role="alert" className="mt-4 rounded-panel border border-warn-line bg-warn-soft p-4 text-warn">
+      <h3 className="font-bold">{t("effort_title")}</h3>
+      <p className="mt-1 text-small">{t("low_effort_notice", { pct: effort.share * 100 })}</p>
+      {effort.mode === "exclude" && <p className="mt-1 text-small">{t("low_effort_excluded", { n: effort.n_rapid })}</p>}
     </section>
   );
 }
@@ -194,7 +220,7 @@ function Tags({ card }: { card: Card }) {
   );
 }
 
-function Plan({ card }: { card: Card }) {
+function Plan({ card, hiddenNotices }: { card: Card; hiddenNotices: number }) {
   const { t } = useI18n();
   return (
     <section className="panel">
@@ -209,7 +235,8 @@ function Plan({ card }: { card: Card }) {
           </li>
         ))}
       </ol>
-      {card.notices.map((notice) => (
+      {/* The low-effort notices come last and are shown as a banner at the top instead. */}
+      {card.notices.slice(0, card.notices.length - hiddenNotices).map((notice) => (
         <p key={notice} className="mt-4 rounded-tile bg-warn-soft px-4 py-3 text-[0.9rem] text-warn">
           {notice}
         </p>
@@ -329,6 +356,7 @@ export function ResultView({ response, token, client }: Props) {
   return (
     <>
       <Hero result={result} card={card} response={response} />
+      {response.effort?.low_effort && <EffortWarning effort={response.effort} />}
       <Scale result={result} />
       <Probabilities result={result} card={card} />
       <section className="panel">
@@ -339,10 +367,12 @@ export function ResultView({ response, token, client }: Props) {
           ))}
         </ul>
       </section>
-      <Subskills result={result} card={card} />
+      <Dna result={result} card={card} />
+      <ErrorCards errors={response.errors} />
       <Tags card={card} />
-      <Plan card={card} />
+      <Plan card={card} hiddenNotices={lowEffortNotices(response.effort)} />
       <Review card={card} />
+      <ShareSection client={client} token={token} sessionId={response.session_id} initial={response.share} />
 
       <section className="panel">
         <h3>{t("copy_title")}</h3>

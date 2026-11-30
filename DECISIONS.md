@@ -390,3 +390,30 @@ lock, or needing an external network service, paid API or new outside service, s
 - **Strings:** the new interface strings live in `frontend/src/i18n/ui.ts` (TR/EN, merged with the generated
   catalogue, same placeholder syntax; a test checks both languages have the same keys and placeholders), per the brief.
   This refines ADR 0005: backend-produced text stays in `placement/i18n.py`.
+
+## Phase 7: "English DNA" result screen and share card
+
+- **Domain bars**, not a radar: with three axes a radar's area exaggerates differences and the shape depends on axis
+  order. Each domain is a horizontal bar on the A1-C2 scale (position from the domain's EAP theta, computed by the API
+  as `position_pct`) with its level and correct count. A suppressed domain shows "not enough questions" and no bar, so
+  the screen never draws a guess.
+- **Level probabilities** keep all six levels; when the result is borderline a badge names both levels ("Borderline:
+  B1 / B2") and the neighbouring level's row is highlighted next to the headline level.
+- **Top-3 error cards** from Phase 4 data, each wrong answer with the chosen option, the key and why the chosen
+  distractor is wrong (item content marked `lang="en"`). **Rapid-guess warning** as a banner under the headline when
+  the API reports `low_effort`; the same notice is then not repeated in the action plan.
+- **Sharing:** a dialog lists exactly what the link reveals, states that it is an estimate and not a certificate, and
+  needs a consent checkbox before "Create link". The link can be copied, opened, posted to LinkedIn (the standard
+  share-offsite URL, opened by the user; no LinkedIn script or SDK is loaded) or revoked.
+- **`/verify/[shareId]`** is a server component: it validates the id format, asks the API, and answers with the
+  site's 404 for forged, unknown or revoked ids. The page shows the notice first, then level, score, date, test
+  version and domain bands; `?lang=en` switches language. **OpenGraph image** with `next/og`: level, group, score,
+  domain bands and "Estimated result · not an official certificate". Fonts are the static Inter WOFF files (Satori
+  cannot read WOFF2), copied with their OFL licence into `frontend/assets/og-fonts` and traced into the standalone
+  build; latin and latin-ext are registered under separate family names so bold Turkish letters (ş, ğ) get the bold
+  face (the first render used the regular face for them). The image uses literal colours because Satori does not
+  resolve CSS variables.
+- **Found while verifying:** the same-origin proxy only forwarded GET and POST, so revoking a share from the browser
+  never reached the API; it now forwards DELETE too, and the e2e test revokes a share and expects 404 from the public
+  page. `metadataBase` comes from `PUBLIC_ORIGIN` (compose default `http://localhost:3000`), without which preview
+  images would point at localhost. The share panel got its own heading; it had duplicated "Share your result".

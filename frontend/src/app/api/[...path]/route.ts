@@ -67,4 +67,4 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
-export { proxy as GET, proxy as POST };
+export { proxy as DELETE, proxy as GET, proxy as POST };

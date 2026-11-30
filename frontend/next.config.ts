@@ -19,6 +19,8 @@ const csp = [
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // The OG image route reads these fonts from disk; make sure the standalone build ships them.
+  outputFileTracingIncludes: { "/verify/**": ["./assets/og-fonts/**"] },
   reactStrictMode: true,
   async headers() {
     return [
