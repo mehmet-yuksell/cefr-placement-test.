@@ -37,8 +37,9 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _session_response(out: SessionOut, *, status_code: int = 200) -> JSONResponse:
-    return JSONResponse(out.model_dump(mode="json"), status_code=status_code,
-                        headers={"ETag": etag(out.version), **NO_STORE})
+    return JSONResponse(
+        out.model_dump(mode="json"), status_code=status_code, headers={"ETag": etag(out.version), **NO_STORE}
+    )
 
 
 @router.post(
@@ -48,8 +49,10 @@ def _session_response(out: SessionOut, *, status_code: int = 200) -> JSONRespons
     summary="Start a new test, or resume the unfinished one",
     responses={
         200: {"description": "Resumed an unfinished test"},
-        409: {"description": "An unfinished test exists (code resumable-session-exists) and neither resume nor "
-                             "force_new was requested; the problem says how far it got and whether it can be resumed"},
+        409: {
+            "description": "An unfinished test exists (code resumable-session-exists) and neither resume nor "
+            "force_new was requested; the problem says how far it got and whether it can be resumed"
+        },
         403: {"description": "Resuming is only possible from the browser that started the test"},
         429: {"description": "Too many attempts from this address"},
     },
@@ -65,8 +68,11 @@ def start(body: StartRequest, container: ContainerDep, ip: Annotated[str, Depend
         resumed=outcome.resumed,
         session=SessionOut.from_snapshot(outcome.snapshot),
     )
-    return JSONResponse(payload.model_dump(mode="json"), status_code=200 if outcome.resumed else 201,
-                        headers={"ETag": etag(payload.session.version), **NO_STORE})
+    return JSONResponse(
+        payload.model_dump(mode="json"),
+        status_code=200 if outcome.resumed else 201,
+        headers={"ETag": etag(payload.session.version), **NO_STORE},
+    )
 
 
 @router.get("/session/{session_id}", response_model=SessionOut, summary="Session state and navigation rules")

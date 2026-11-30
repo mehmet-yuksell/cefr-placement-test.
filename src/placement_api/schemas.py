@@ -109,8 +109,12 @@ class SessionOut(OutModel):
             current_stage=s.current_stage,
             editable_from=s.editable.start if len(s.editable) else s.answered,
             editable_to=s.editable.stop if len(s.editable) else s.answered,
-            positions=[PositionOut(position=p.position, item_id=p.item_id, stage=p.stage, answered=p.answered,
-                                   editable=p.editable) for p in s.served],
+            positions=[
+                PositionOut(
+                    position=p.position, item_id=p.item_id, stage=p.stage, answered=p.answered, editable=p.editable
+                )
+                for p in s.served
+            ],
             time_spent_s=s.time_spent_s,
             started_at=r.started_at,
             idle_expires_at=s.idle_expires_at,
@@ -169,7 +173,8 @@ class QuestionOut(OutModel):
             instruction=q.instruction,
             stem=[StemPartOut(kind=p.kind, text=p.text) for p in q.stem],
             passage=PassageOut(id=q.passage.id, title=q.passage.title, paragraphs=list(q.passage.paragraphs))
-            if q.passage else None,
+            if q.passage
+            else None,
             options=[OptionOut(id=o.id, text=o.text) for o in q.options],
             selected_option_id=q.selected_option_id,
             editable=q.editable,
@@ -286,9 +291,17 @@ def _result_out(r: Result, lang: Lang) -> ResultOut:
         complete=r.complete,
         n_answered=r.n_answered,
         domain_scores=[
-            DomainScoreOut(domain=d.domain, label=t(f"domain_{d.domain}", lang), n_items=d.n_items,
-                           n_correct=d.n_correct, percent_correct=round(d.percent_correct, 1), theta=d.theta,
-                           se=d.se, level=d.level, suppressed=d.suppressed)
+            DomainScoreOut(
+                domain=d.domain,
+                label=t(f"domain_{d.domain}", lang),
+                n_items=d.n_items,
+                n_correct=d.n_correct,
+                percent_correct=round(d.percent_correct, 1),
+                theta=d.theta,
+                se=d.se,
+                level=d.level,
+                suppressed=d.suppressed,
+            )
             for d in r.domain_scores.values()
         ],
         scale=ScaleOut(
@@ -304,12 +317,31 @@ def _result_out(r: Result, lang: Lang) -> ResultOut:
 def _card_out(c: ResultCard) -> CardOut:
     lang: Lang = "en" if c.lang == "en" else "tr"
     return CardOut(
-        lang=lang, level=c.level, headline=c.headline, scaled_score=c.scaled_score, can_do=list(c.can_do),
-        confidence=list(c.confidence), subskills=list(c.subskills), subskill_note=c.subskill_note,
-        strengths=list(c.strengths), focus=list(c.focus), tags_note=c.tags_note, action_plan=list(c.action_plan),
-        missed=[MissedItemOut(item_id=m.item_id, passage_title=m.passage_title, question=m.question, chosen=m.chosen,
-                              correct=m.correct, explanation=m.explanation) for m in c.missed],
-        notices=list(c.notices), disclaimer=c.disclaimer,
+        lang=lang,
+        level=c.level,
+        headline=c.headline,
+        scaled_score=c.scaled_score,
+        can_do=list(c.can_do),
+        confidence=list(c.confidence),
+        subskills=list(c.subskills),
+        subskill_note=c.subskill_note,
+        strengths=list(c.strengths),
+        focus=list(c.focus),
+        tags_note=c.tags_note,
+        action_plan=list(c.action_plan),
+        missed=[
+            MissedItemOut(
+                item_id=m.item_id,
+                passage_title=m.passage_title,
+                question=m.question,
+                chosen=m.chosen,
+                correct=m.correct,
+                explanation=m.explanation,
+            )
+            for m in c.missed
+        ],
+        notices=list(c.notices),
+        disclaimer=c.disclaimer,
     )
 
 

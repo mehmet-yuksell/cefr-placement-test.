@@ -103,14 +103,20 @@ def test_bank_queries():
         ("A1-ERR-001", {"question": "We [are] from Spain, but now we [live] in [the] Paris."}, "segment options"),
         (
             "A1-CLZ-001",
-            {"options": ["works hard every day", "work", "is work", "go"], "correct_answer": "works hard every day",
-             "distractor_rationale": {"work": "a", "is work": "b", "go": "c"}},
+            {
+                "options": ["works hard every day", "work", "is work", "go"],
+                "correct_answer": "works hard every day",
+                "distractor_rationale": {"work": "a", "is work": "b", "go": "c"},
+            },
             "conspicuously longer",
         ),
         (
             "A1-CLZ-001",
-            {"options": ["go", "working hard", "is working", "works daily"], "correct_answer": "go",
-             "distractor_rationale": {"working hard": "a", "is working": "b", "works daily": "c"}},
+            {
+                "options": ["go", "working hard", "is working", "works daily"],
+                "correct_answer": "go",
+                "distractor_rationale": {"working hard": "a", "is working": "b", "works daily": "c"},
+            },
             "conspicuously shorter",
         ),
         ("A1-LEX-002", {"question": "Can I ___ you ___?"}, "at most one gap"),

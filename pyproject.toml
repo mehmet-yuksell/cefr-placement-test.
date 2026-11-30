@@ -41,6 +41,10 @@ where = ["src"]
 [tool.setuptools.package-data]
 placement = ["fonts/*.ttf", "fonts/LICENSE_DEJAVU", "adapters/migrations/*.mako", "adapters/migrations/versions/*.py"]
 
+[tool.ruff]
+# One value for both the linter (E501) and the formatter.
+line-length = 120
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]

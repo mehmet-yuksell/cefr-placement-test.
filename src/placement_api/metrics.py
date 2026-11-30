@@ -20,36 +20,53 @@ class PrometheusTelemetry:
     def __init__(self) -> None:
         self.registry = CollectorRegistry(auto_describe=True)
         self.test_duration = Histogram(
-            "placement_test_duration_seconds", "Wall-clock time from start to close of a test session.",
-            ["status"], buckets=DURATION_BUCKETS, registry=self.registry,
+            "placement_test_duration_seconds",
+            "Wall-clock time from start to close of a test session.",
+            ["status"],
+            buckets=DURATION_BUCKETS,
+            registry=self.registry,
         )
         self.item_exposure = Counter(
-            "placement_item_exposure_total", "Times an item was shown and answered (changes excluded).",
-            ["item_id"], registry=self.registry,
+            "placement_item_exposure_total",
+            "Times an item was shown and answered (changes excluded).",
+            ["item_id"],
+            registry=self.registry,
         )
         self.theta = Histogram(
-            "placement_theta_distribution", "Final ability estimates (EAP theta) of scored sessions.",
-            buckets=THETA_BUCKETS, registry=self.registry,
+            "placement_theta_distribution",
+            "Final ability estimates (EAP theta) of scored sessions.",
+            buckets=THETA_BUCKETS,
+            registry=self.registry,
         )
         self.session_status = Counter(
-            "placement_session_status_total", "Closed sessions by final status.",
-            ["status"], registry=self.registry,
+            "placement_session_status_total",
+            "Closed sessions by final status.",
+            ["status"],
+            registry=self.registry,
         )
         self.sessions_started = Counter(
-            "placement_sessions_started_total", "Sessions started or resumed.",
-            ["mode", "resumed"], registry=self.registry,
+            "placement_sessions_started_total",
+            "Sessions started or resumed.",
+            ["mode", "resumed"],
+            registry=self.registry,
         )
         self.answer_changes = Counter(
-            "placement_answer_changes_total", "Answers changed by going back within a part.",
+            "placement_answer_changes_total",
+            "Answers changed by going back within a part.",
             registry=self.registry,
         )
         self.http_requests = Counter(
-            "placement_http_requests_total", "HTTP requests by route template and status.",
-            ["method", "route", "status"], registry=self.registry,
+            "placement_http_requests_total",
+            "HTTP requests by route template and status.",
+            ["method", "route", "status"],
+            registry=self.registry,
         )
         self.http_latency = Histogram(
-            "placement_http_request_duration_seconds", "HTTP request latency by route template.",
-            ["method", "route"], buckets=LATENCY_BUCKETS, registry=self.registry,
+            "placement_http_request_duration_seconds",
+            "HTTP request latency by route template.",
+            ["method", "route"],
+            buckets=LATENCY_BUCKETS,
+            registry=self.registry,
         )
 
     # ---- Telemetry port -----------------------------------------------------------------

@@ -14,9 +14,7 @@ def test_unseen_and_oldest_seen():
 
 def test_randomesque_picks_only_from_closest_n():
     values = list(range(20))
-    picks = {
-        exposure.randomesque(values, lambda v: abs(v - 10), str, random.Random(s), n=3) for s in range(200)
-    }
+    picks = {exposure.randomesque(values, lambda v: abs(v - 10), str, random.Random(s), n=3) for s in range(200)}
     assert picks <= {9, 10, 11}
     assert len(picks) > 1
     assert exposure.randomesque(values, lambda v: abs(v - 10), str, random.Random(0), n=1) == 10

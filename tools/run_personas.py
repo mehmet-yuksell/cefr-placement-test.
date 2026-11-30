@@ -62,8 +62,13 @@ def run_persona(client: httpx.Client, name: str, theta: float, lang: str, seed: 
         response = client.post(
             "/api/test/answer",
             headers=headers,
-            json={"position": session["answered"], "item_id": item.id, "option_id": option_id,
-                  "response_time_ms": 5000, "confirm_stage_end": True},
+            json={
+                "position": session["answered"],
+                "item_id": item.id,
+                "option_id": option_id,
+                "response_time_ms": 5000,
+                "confirm_stage_end": True,
+            },
         )
         response.raise_for_status()
         session = response.json()
@@ -83,8 +88,13 @@ def in_process_client(seed: int) -> Iterator[httpx.Client]:
 
     tmp = Path(tempfile.mkdtemp(prefix="placement-run-"))
     settings = Settings(
-        database_url=f"sqlite:///{(tmp / 'run.db').as_posix()}", auto_migrate=True, secret_key="5a" * 32,
-        seed=seed, expiry_sweep_seconds=0, rate_limit_per_minute=0, log_level="WARNING",
+        database_url=f"sqlite:///{(tmp / 'run.db').as_posix()}",
+        auto_migrate=True,
+        secret_key="5a" * 32,
+        seed=seed,
+        expiry_sweep_seconds=0,
+        rate_limit_per_minute=0,
+        log_level="WARNING",
     )
     with TestClient(create_app(settings)) as client:
         yield client

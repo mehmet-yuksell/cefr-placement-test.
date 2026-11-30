@@ -39,8 +39,14 @@ def env(tmp_path, real_bank):
     repo = SqlSessionRepository(engine)
     clock = FakeClock()
     service = TestService(
-        repo, BankItemRepository(real_bank), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
-        seeds=SeedPolicy(base=42), telemetry=NullTelemetry(), settings=TestSettings(),
+        repo,
+        BankItemRepository(real_bank),
+        JwtTokenCodec(KEY),
+        hash_key=KEY,
+        clock=clock,
+        seeds=SeedPolicy(base=42),
+        telemetry=NullTelemetry(),
+        settings=TestSettings(),
     )
     yield service, repo, clock, real_bank
     engine.dispose()
@@ -57,9 +63,12 @@ def answer_current(service, snapshot, bank, *, correct=True, confirm=True):
     record = snapshot.record
     item_id = snapshot.current_item_id
     return service.answer(
-        record, position=snapshot.answered, item_id=item_id,
+        record,
+        position=snapshot.answered,
+        item_id=item_id,
         option_id=option_for(service, record, bank, item_id, correct=correct),
-        response_time_ms=3000, confirm_stage_end=confirm,
+        response_time_ms=3000,
+        confirm_stage_end=confirm,
     )
 
 
@@ -91,8 +100,7 @@ def test_stage_end_requires_confirmation_and_then_locks_the_part(env):
     assert snap.stage_completed == 1 and snap.editable == range(10, 10)
     first = snap.answers[0]
     with pytest.raises(InvalidStageTransitionError, match="locked"):
-        service.answer(snap.record, position=0, item_id=first.item_id, option_id=UNSURE_OPTION_ID,
-                       response_time_ms=1)
+        service.answer(snap.record, position=0, item_id=first.item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1)
 
 
 def test_back_and_change_within_the_part_updates_state_and_storage(env):
@@ -126,9 +134,13 @@ def test_result_uses_the_changed_answers(env):
     for pos in range(3):  # make the first three answers correct after all
         a = snap.answers[pos]
         if not a.is_correct:
-            snap = service.answer(snap.record, position=pos, item_id=a.item_id,
-                                  option_id=option_for(service, snap.record, bank, a.item_id, correct=True),
-                                  response_time_ms=1)
+            snap = service.answer(
+                snap.record,
+                position=pos,
+                item_id=a.item_id,
+                option_id=option_for(service, snap.record, bank, a.item_id, correct=True),
+                response_time_ms=1,
+            )
     assert all(snap.state.answers[:3])
 
 
@@ -136,8 +148,9 @@ def test_future_positions_and_wrong_items_are_rejected(env):
     service, _, _, bank = env
     snap = run_to(service, service.start(EMAIL).snapshot, bank, 2)
     with pytest.raises(InvalidStageTransitionError, match="not been reached"):
-        service.answer(snap.record, position=5, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID,
-                       response_time_ms=1)
+        service.answer(
+            snap.record, position=5, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
+        )
     other = next(i.id for i in bank.items if i.id not in snap.state.selected)
     with pytest.raises(InvalidStageTransitionError):
         service.answer(snap.record, position=2, item_id=other, option_id=UNSURE_OPTION_ID, response_time_ms=1)
@@ -162,15 +175,22 @@ def test_stale_if_match_version_is_rejected(env):
     service, _, _, bank = env
     snap = answer_current(service, service.start(EMAIL).snapshot, bank)
     with pytest.raises(PreconditionFailedError):
-        service.answer(snap.record, position=1, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID,
-                       response_time_ms=1, expected_version=0)
+        service.answer(
+            snap.record,
+            position=1,
+            item_id=snap.current_item_id,
+            option_id=UNSURE_OPTION_ID,
+            response_time_ms=1,
+            expected_version=0,
+        )
 
 
 def test_unsure_is_stored_and_scored_wrong(env):
     service, repo, _, _ = env
     snap = service.start(EMAIL).snapshot
-    snap = service.answer(snap.record, position=0, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID,
-                          response_time_ms=1)
+    snap = service.answer(
+        snap.record, position=0, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
+    )
     stored = repo.answers(snap.record.session_id)[0]
     assert stored.chosen_option == UNSURE and stored.is_correct is False
 
@@ -204,8 +224,7 @@ def test_finishing_unfinished_test_without_abandon_is_refused_and_finish_is_idem
     closed = service.finish(snap.record, abandon=True)
     assert service.finish(closed.record, abandon=True).record.version == closed.record.version
     with pytest.raises(SessionClosedError):
-        service.answer(closed.record, position=2, item_id="A1-CLZ-001", option_id=UNSURE_OPTION_ID,
-                       response_time_ms=1)
+        service.answer(closed.record, position=2, item_id="A1-CLZ-001", option_id=UNSURE_OPTION_ID, response_time_ms=1)
 
 
 def test_second_full_attempt_sees_no_repeated_items(env):
@@ -275,16 +294,31 @@ def test_fixed_form_is_disabled_unless_allowed(env, tmp_path, real_bank):
     service, repo, clock, _ = env
     with pytest.raises(FeatureDisabledError):
         service.start(EMAIL, mode="fixed")
-    allowed = TestService(repo, BankItemRepository(real_bank), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
-                          seeds=SeedPolicy(base=1), telemetry=NullTelemetry(),
-                          settings=TestSettings(allow_fixed_mode=True))
+    allowed = TestService(
+        repo,
+        BankItemRepository(real_bank),
+        JwtTokenCodec(KEY),
+        hash_key=KEY,
+        clock=clock,
+        seeds=SeedPolicy(base=1),
+        telemetry=NullTelemetry(),
+        settings=TestSettings(allow_fixed_mode=True),
+    )
     assert allowed.start("fix@example.com", mode="fixed").snapshot.record.mode == "fixed"
 
 
 def test_options_are_shuffled_per_session_with_session_bound_ids(env, real_bank):
     _, repo, clock, bank = env
-    service = TestService(repo, BankItemRepository(real_bank), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
-                          seeds=SeedPolicy(), telemetry=NullTelemetry(), settings=TestSettings())
+    service = TestService(
+        repo,
+        BankItemRepository(real_bank),
+        JwtTokenCodec(KEY),
+        hash_key=KEY,
+        clock=clock,
+        seeds=SeedPolicy(),
+        telemetry=NullTelemetry(),
+        settings=TestSettings(),
+    )
     a = service.start("a@example.com").snapshot
     b = service.start("b@example.com").snapshot
     view_a = service.question(a.record, a.current_item_id)
@@ -305,8 +339,16 @@ def test_resume_fails_cleanly_when_the_bank_lost_an_answered_item(env, real_bank
         def contains(self, item_id: str) -> bool:
             return item_id != gone
 
-    shrunk = TestService(repo, ShrunkBank(real_bank), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
-                         seeds=SeedPolicy(base=42), telemetry=NullTelemetry(), settings=TestSettings())
+    shrunk = TestService(
+        repo,
+        ShrunkBank(real_bank),
+        JwtTokenCodec(KEY),
+        hash_key=KEY,
+        clock=clock,
+        seeds=SeedPolicy(base=42),
+        telemetry=NullTelemetry(),
+        settings=TestSettings(),
+    )
     with pytest.raises(SessionUnrecoverableError):
         shrunk.start(EMAIL, resume=True, resume_token=started.token.token)
 
@@ -316,7 +358,15 @@ def test_resume_ignores_item_version_changes(env, real_bank):
     started = service.start(EMAIL)
     snap = run_to(service, started.snapshot, bank, 3)
     bumped = type(real_bank)([replace(i, version=i.version + 1) for i in real_bank.items], real_bank.passages)
-    other = TestService(repo, BankItemRepository(bumped), JwtTokenCodec(KEY), hash_key=KEY, clock=clock,
-                        seeds=SeedPolicy(base=42), telemetry=NullTelemetry(), settings=TestSettings())
+    other = TestService(
+        repo,
+        BankItemRepository(bumped),
+        JwtTokenCodec(KEY),
+        hash_key=KEY,
+        clock=clock,
+        seeds=SeedPolicy(base=42),
+        telemetry=NullTelemetry(),
+        settings=TestSettings(),
+    )
     resumed = other.start(EMAIL, resume=True, resume_token=started.token.token)
     assert resumed.snapshot.state.selected[:3] == snap.state.selected[:3]

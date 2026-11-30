@@ -234,8 +234,10 @@ def key_length_warnings(records: list[dict[str, Any]]) -> list[str]:
     longest, _ = key_length_profile(records)
     if longest > KEY_LONGEST_WARN_SHARE:
         return [
-            (f"key is the strictly longest option in {longest:.0%} of items "
-            f"(warning above {KEY_LONGEST_WARN_SHARE:.0%}; an unbiased bank is near 25%)")
+            (
+                f"key is the strictly longest option in {longest:.0%} of items "
+                f"(warning above {KEY_LONGEST_WARN_SHARE:.0%}; an unbiased bank is near 25%)"
+            )
         ]
     return []
 
@@ -266,9 +268,7 @@ def _validate_passage(record: dict[str, Any]) -> list[Issue]:
     return issues
 
 
-def _validate_item(
-    file_level: str, record: dict[str, Any], passages: dict[str, dict[str, Any]]
-) -> list[Issue]:
+def _validate_item(file_level: str, record: dict[str, Any], passages: dict[str, dict[str, Any]]) -> list[Issue]:
     where = f"{file_level.lower()}.json:{record.get('id', '?')}"
     issues = _check_fields(record, ITEM_FIELDS, OPTIONAL_ITEM_FIELDS, where)
     if issues:

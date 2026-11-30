@@ -38,8 +38,7 @@ from placement.config import (
 from placement.models import CefrLevel, Domain, DomainScore, Result, TagScore
 
 GRID: tuple[float, ...] = tuple(
-    THETA_GRID_MIN + i * (THETA_GRID_MAX - THETA_GRID_MIN) / (THETA_GRID_POINTS - 1)
-    for i in range(THETA_GRID_POINTS)
+    THETA_GRID_MIN + i * (THETA_GRID_MAX - THETA_GRID_MIN) / (THETA_GRID_POINTS - 1) for i in range(THETA_GRID_POINTS)
 )
 DOMAINS: tuple[str, ...] = ("grammar", "vocabulary", "reading")
 

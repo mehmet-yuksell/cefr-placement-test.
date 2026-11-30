@@ -74,10 +74,21 @@ def test_session_lifecycle(repo):
     assert [a.item_id for a in repo.answers("s1")] == ["A1-CLZ-001", "A1-CLZ-002"]
     assert repo.exposure_counts() == {"A1-CLZ-001": 1, "A1-CLZ-002": 1}
     result = Result(0.1, 0.5, "B1", 50, {}, None, 2, True, {}, [])
-    done = repo.finish("s1", s.version, status="completed", result=result, flags=["repeat"],
-                       engine_state_json="{}", finished_at=T0 + timedelta(minutes=9))
-    assert (done.status, done.level, done.flags, done.completed_at) == ("completed", "B1", ("repeat",),
-                                                                         T0 + timedelta(minutes=9))
+    done = repo.finish(
+        "s1",
+        s.version,
+        status="completed",
+        result=result,
+        flags=["repeat"],
+        engine_state_json="{}",
+        finished_at=T0 + timedelta(minutes=9),
+    )
+    assert (done.status, done.level, done.flags, done.completed_at) == (
+        "completed",
+        "B1",
+        ("repeat",),
+        T0 + timedelta(minutes=9),
+    )
     with pytest.raises(SessionClosedError):
         repo.add_answer("s1", done.version, answer(2))
 
@@ -96,14 +107,23 @@ def test_next_attempt_abandons_the_unfinished_one_and_keeps_exposure_history(rep
 def test_change_answer_updates_in_place_without_counting_exposure_again(repo):
     s = repo.start_attempt(new_session())
     s = repo.add_answer("s1", s.version, answer(0, correct=False))
-    s = repo.change_answer("s1", s.version, position=0, item_id="A1-CLZ-001", chosen_option="other",
-                           is_correct=True, extra_time_s=2.0, changed_at=T0 + timedelta(minutes=1))
+    s = repo.change_answer(
+        "s1",
+        s.version,
+        position=0,
+        item_id="A1-CLZ-001",
+        chosen_option="other",
+        is_correct=True,
+        extra_time_s=2.0,
+        changed_at=T0 + timedelta(minutes=1),
+    )
     (a,) = repo.answers("s1")
     assert (a.chosen_option, a.is_correct, a.response_time_s, a.changes) == ("other", True, 6.5, 1)
     assert repo.exposure_counts() == {"A1-CLZ-001": 1}
     with pytest.raises(ConcurrencyConflictError):  # wrong item at that position: nothing changes
-        repo.change_answer("s1", s.version, position=0, item_id="X", chosen_option="o", is_correct=False,
-                           extra_time_s=0, changed_at=T0)
+        repo.change_answer(
+            "s1", s.version, position=0, item_id="X", chosen_option="o", is_correct=False, extra_time_s=0, changed_at=T0
+        )
     assert repo.get("s1").version == s.version
 
 

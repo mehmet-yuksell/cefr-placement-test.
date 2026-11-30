@@ -93,7 +93,11 @@ def test_tokens_check_signature_audience_and_expiry():
 def test_stem_parts_mark_segments_and_gaps():
     parts = stem_parts("She [have] been ___ here & there.")
     assert [(p.kind, p.text) for p in parts] == [
-        ("text", "She "), ("segment", "have"), ("text", " been "), ("gap", ""), ("text", " here & there."),
+        ("text", "She "),
+        ("segment", "have"),
+        ("text", " been "),
+        ("gap", ""),
+        ("text", " here & there."),
     ]
     assert stem_parts("") == ()
 
@@ -114,13 +118,13 @@ def test_option_ids_round_trip_and_hide_the_order(real_bank):
 def test_admin_exposure_sorts_and_handles_no_sessions(tmp_path, big_bank):
     engine = make_engine(f"sqlite:///{(tmp_path / 'a.db').as_posix()}")
     upgrade_database(engine)
-    admin = AdminService(SqlSessionRepository(engine), BankItemRepository(big_bank), JwtTokenCodec(KEY),
-                         password="pw")
+    admin = AdminService(SqlSessionRepository(engine), BankItemRepository(big_bank), JwtTokenCodec(KEY), password="pw")
     rows = admin.exposure()
     assert len(rows) == len(big_bank) and all(r.count == 0 and r.rate is None for r in rows)
     assert [r.item_id for r in rows] == sorted(r.item_id for r in rows)
     assert next(iter(admin.sessions_csv())).startswith("session_id,user_hash")
-    disabled = AdminService(SqlSessionRepository(engine), BankItemRepository(big_bank), JwtTokenCodec(KEY),
-                            password=None)
+    disabled = AdminService(
+        SqlSessionRepository(engine), BankItemRepository(big_bank), JwtTokenCodec(KEY), password=None
+    )
     with pytest.raises(FeatureDisabledError):
         disabled.login("pw")

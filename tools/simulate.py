@@ -164,9 +164,7 @@ def simulate_oracle(thetas: list[float], rng: random.Random, length: int) -> Sce
     stats = ScenarioStats("oracle ceiling")
     for theta in thetas:
         b = theta - INFO_PEAK_OFFSET
-        responses = [
-            ScoredResponse(b=b, correct=rng.random() < p_correct(theta, b)) for _ in range(length)
-        ]
+        responses = [ScoredResponse(b=b, correct=rng.random() < p_correct(theta, b)) for _ in range(length)]
         stats.add(theta, responses)
     return stats
 
@@ -213,7 +211,9 @@ def format_stats(stats: ScenarioStats) -> list[str]:
         exact = f"{row[CEFR_LEVELS.index(true)] / total:6.1%}" if total else "     -"
         lines.append(f"  {true:<6}" + "".join(f"{c:>6}" for c in row) + f"  {exact}")
     if stats.flags:
-        lines.append("relaxation events (tests affected): " + ", ".join(f"{k}={v}" for k, v in sorted(stats.flags.items())))
+        lines.append(
+            "relaxation events (tests affected): " + ", ".join(f"{k}={v}" for k, v in sorted(stats.flags.items()))
+        )
     return lines
 
 
@@ -240,10 +240,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--theta-sd", type=float, default=1.2)
     parser.add_argument("--retakes", type=int, default=200, help="examinees in the 3-attempt study (0 = skip)")
     parser.add_argument("--bank-dir", type=Path, default=DEFAULT_BANK_DIR)
-    parser.add_argument("--borderline-factors", default="",
-                        help="comma-separated SE factors to compare for the borderline label, e.g. 0.5,0.35,0.25")
-    parser.add_argument("--routing", default="",
-                        help="routing-stage level weights to try, e.g. A1:1,A2:2,B1:2,B2:3,C1:1,C2:1")
+    parser.add_argument(
+        "--borderline-factors",
+        default="",
+        help="comma-separated SE factors to compare for the borderline label, e.g. 0.5,0.35,0.25",
+    )
+    parser.add_argument(
+        "--routing", default="", help="routing-stage level weights to try, e.g. A1:1,A2:2,B1:2,B2:3,C1:1,C2:1"
+    )
     args = parser.parse_args(argv)
     routing = parse_routing(args.routing)
     if hasattr(sys.stdout, "reconfigure"):
@@ -266,8 +270,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     oracle = simulate_oracle(thetas, random.Random(f"{args.seed}:oracle"), args.length)
 
-    print(f"# Simulation: n={args.n}, seed={args.seed}, length={args.length}, mode={args.mode}, "
-          f"true theta ~ N(0, {args.theta_sd}), bank={len(bank)} items / {len(bank.passages)} passages")
+    print(
+        f"# Simulation: n={args.n}, seed={args.seed}, length={args.length}, mode={args.mode}, "
+        f"true theta ~ N(0, {args.theta_sd}), bank={len(bank)} items / {len(bank.passages)} passages"
+    )
     if routing:
         print(f"routing weights: {routing}")
     print("These figures describe the algorithm under idealised assumptions, not real-world validity.\n")

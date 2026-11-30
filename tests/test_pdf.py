@@ -14,11 +14,19 @@ TURKISH = "ğşıİöüçĞŞÖÜÇ"
 
 def make_card(bank, lang, wrong_every=3, flags=()):
     items = list(bank.items)[:28]
-    responses = [ScoredResponse(i.difficulty_b, n % wrong_every != 0, domain=i.domain, tag=i.skill_tested)
-                 for n, i in enumerate(items)]
+    responses = [
+        ScoredResponse(i.difficulty_b, n % wrong_every != 0, domain=i.domain, tag=i.skill_tested)
+        for n, i in enumerate(items)
+    ]
     answers = [(i, i.correct_answer if n % wrong_every else i.distractors[0]) for n, i in enumerate(items)]
-    return build_card(score_responses(responses, complete=True), answers, lang=lang, test_length=28, flags=flags,
-                      passage_titles={p.id: p.title for p in bank.passages})
+    return build_card(
+        score_responses(responses, complete=True),
+        answers,
+        lang=lang,
+        test_length=28,
+        flags=flags,
+        passage_titles={p.id: p.title for p in bank.passages},
+    )
 
 
 def text_of(data: bytes) -> str:
@@ -42,9 +50,23 @@ def test_turkish_pdf_embeds_a_unicode_font_and_keeps_every_letter(real_bank):
 def test_pdf_handles_the_full_turkish_alphabet():
     from placement.report import ResultCard
 
-    card = ResultCard(lang="tr", level="B1", headline=f"B1 · {TURKISH}", scaled_score="50", can_do=(TURKISH,),
-                      confidence=[TURKISH], subskills=[], subskill_note="", strengths=[], focus=[], tags_note="",
-                      action_plan=[TURKISH], missed=[], notices=[], disclaimer=TURKISH)
+    card = ResultCard(
+        lang="tr",
+        level="B1",
+        headline=f"B1 · {TURKISH}",
+        scaled_score="50",
+        can_do=(TURKISH,),
+        confidence=[TURKISH],
+        subskills=[],
+        subskill_note="",
+        strengths=[],
+        focus=[],
+        tags_note="",
+        action_plan=[TURKISH],
+        missed=[],
+        notices=[],
+        disclaimer=TURKISH,
+    )
     text = text_of(card_to_pdf(card))
     assert TURKISH in text.replace("\n", "")
     assert t("tags_none", "tr") in text and t("review_none", "tr") in text

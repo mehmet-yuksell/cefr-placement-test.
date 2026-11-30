@@ -73,8 +73,12 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
             if settings.expiry_sweep_seconds > 0
             else None
         )
-        structlog.get_logger(__name__).info("api_started", environment=settings.environment,
-                                            database=built.engine.dialect.name, items=len(built.items.bank))
+        structlog.get_logger(__name__).info(
+            "api_started",
+            environment=settings.environment,
+            database=built.engine.dialect.name,
+            items=len(built.items.bank),
+        )
         try:
             yield
         finally:
@@ -108,8 +112,9 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
         started = time.perf_counter()
         length = request.headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-            response: Response = problem(request, status=413, code="payload-too-large",
-                                         title="The request body is too large")
+            response: Response = problem(
+                request, status=413, code="payload-too-large", title="The request body is too large"
+            )
         else:
             response = await call_next(request)
         elapsed = time.perf_counter() - started
@@ -119,11 +124,17 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
             response.headers.setdefault(name, value)
         built: Container | None = getattr(request.app.state, "container", None)
         if built is not None and route != "/metrics":
-            built.telemetry.observe_request(method=request.method, route=route, status=response.status_code,
-                                            seconds=elapsed)
+            built.telemetry.observe_request(
+                method=request.method, route=route, status=response.status_code, seconds=elapsed
+            )
         if route not in ("/healthz", "/readyz", "/metrics"):
-            log.info("request", method=request.method, route=route, status=response.status_code,
-                     duration_ms=round(elapsed * 1000, 1))
+            log.info(
+                "request",
+                method=request.method,
+                route=route,
+                status=response.status_code,
+                duration_ms=round(elapsed * 1000, 1),
+            )
         structlog.contextvars.clear_contextvars()
         return response
 

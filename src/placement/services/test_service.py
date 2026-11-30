@@ -349,7 +349,9 @@ class TestService:
             )
         seconds = min(max(response_time_ms / 1000, 0.0), MAX_RESPONSE_TIME_S)
         now = self._clock.now()
-        structlog.contextvars.bind_contextvars(stage=engine.stage_of(snapshot.state, min(position, record.test_length - 1)))
+        structlog.contextvars.bind_contextvars(
+            stage=engine.stage_of(snapshot.state, min(position, record.test_length - 1))
+        )
 
         if position == frontier:
             if snapshot.current_item_id != item_id:
@@ -553,8 +555,7 @@ class TestService:
         self._telemetry.session_finished(
             status=final, duration_s=duration, theta=result.theta if result is not None else None
         )
-        log.info("session_finished", status=final, answered=snapshot.answered,
-                 level=result.level if result else None)
+        log.info("session_finished", status=final, answered=snapshot.answered, level=result.level if result else None)
         return self._load(record, allow_unrecoverable=True)
 
 

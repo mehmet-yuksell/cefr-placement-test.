@@ -128,15 +128,24 @@ def test_errors_are_rfc7807_problems_without_echoing_input(api):
     assert r.status_code == 422 and r.json()["code"] == "validation-error"
     assert "secret.person" not in r.text
     assert api.get("/nope").json()["code"] == "not-found"
-    huge = api.post("/api/test/start", content=b"{" + b" " * 70_000 + b"}",
-                    headers={"Content-Type": "application/json"})
+    huge = api.post(
+        "/api/test/start", content=b"{" + b" " * 70_000 + b"}", headers={"Content-Type": "application/json"}
+    )
     assert huge.status_code == 413 and huge.json()["code"] == "payload-too-large"
 
 
 def test_requests_are_strict(api):
     s = start(api)
-    r = api.post("/api/test/answer", headers=auth(s["token"]), json={
-        "position": "0", "item_id": s["session"]["current_item_id"], "option_id": "unsure", "response_time_ms": 1})
+    r = api.post(
+        "/api/test/answer",
+        headers=auth(s["token"]),
+        json={
+            "position": "0",
+            "item_id": s["session"]["current_item_id"],
+            "option_id": "unsure",
+            "response_time_ms": 1,
+        },
+    )
     assert r.status_code == 422
 
 
@@ -188,8 +197,11 @@ def test_full_test_through_the_api(api):
     stored = api.container.sessions.get(sid)
     assert stored.level == result["result"]["level"]
     pdf = api.get(f"/api/test/result/{sid}/pdf?lang=tr", headers=auth(token))
-    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and "attachment" in pdf.headers[
-        "content-disposition"]
+    assert (
+        pdf.status_code == 200
+        and pdf.content.startswith(b"%PDF")
+        and "attachment" in pdf.headers["content-disposition"]
+    )
     md = api.get(f"/api/test/result/{sid}/markdown?lang=tr", headers=auth(token))
     assert md.status_code == 200 and result["result"]["level"] in md.text
     tr = api.get(f"/api/test/result/{sid}?lang=tr", headers=auth(token)).json()
@@ -260,8 +272,11 @@ def test_concurrent_answers_to_one_position_one_wins_cleanly(api):
 
     def worker(option_id: str) -> None:
         barrier.wait()
-        r = api.post("/api/test/answer", headers=auth(token), json={
-            "position": 0, "item_id": item_id, "option_id": option_id, "response_time_ms": 1})
+        r = api.post(
+            "/api/test/answer",
+            headers=auth(token),
+            json={"position": 0, "item_id": item_id, "option_id": option_id, "response_time_ms": 1},
+        )
         statuses.append(r.status_code)
 
     threads = [threading.Thread(target=worker, args=(o,)) for o in options]
@@ -355,9 +370,11 @@ def test_fixed_mode_is_hidden_unless_allowed(api, tmp_path, clock):
 def test_client_ip_reads_forwarded_for_from_the_trusted_end(tmp_path, clock):
     container = build_container(make_settings(tmp_path, rate_limit_per_minute=1, proxy_hops=1), clock=clock)
     with TestClient(create_app(container=container)) as client:
+
         def start_from(header: str) -> int:
-            return client.post("/api/test/start", json={"email": "u@x.io", "force_new": True},
-                               headers={"X-Forwarded-For": header}).status_code
+            return client.post(
+                "/api/test/start", json={"email": "u@x.io", "force_new": True}, headers={"X-Forwarded-For": header}
+            ).status_code
 
         assert start_from("1.1.1.1, 10.0.0.1") == 201
         # A forged left-most entry does not give a fresh budget: the trusted (right-most) hop is the same.

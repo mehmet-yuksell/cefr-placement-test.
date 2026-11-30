@@ -35,8 +35,15 @@ class JwtTokenCodec:
         expires = now + timedelta(seconds=ttl_s)
         token_id = secrets.token_urlsafe(18)
         token = jwt.encode(
-            {"sub": subject, "aud": audience, "iss": ISSUER, "jti": token_id,
-             "iat": int(now.timestamp()), "nbf": int(now.timestamp()), "exp": int(expires.timestamp())},
+            {
+                "sub": subject,
+                "aud": audience,
+                "iss": ISSUER,
+                "jti": token_id,
+                "iat": int(now.timestamp()),
+                "nbf": int(now.timestamp()),
+                "exp": int(expires.timestamp()),
+            },
             self._key,
             algorithm=ALGORITHM,
         )

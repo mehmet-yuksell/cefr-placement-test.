@@ -101,27 +101,38 @@ async def _domain_error(request: Request, exc: Exception) -> JSONResponse:
     if status == 429 and isinstance(retry_after, int):
         headers["Retry-After"] = str(retry_after)
     log.info("request_rejected", code=exc.code, status=status)
-    return problem(request, status=status, code=exc.code, title=exc.title, detail=exc.detail,
-                   extensions=exc.extensions, headers=headers)
+    return problem(
+        request,
+        status=status,
+        code=exc.code,
+        title=exc.title,
+        detail=exc.detail,
+        extensions=exc.extensions,
+        headers=headers,
+    )
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     # Input values are left out on purpose: they may contain an email address.
     errors = [
-        {"loc": [str(part) for part in err.get("loc", ())], "msg": str(err.get("msg", "")), "type": str(err.get("type", ""))}
+        {
+            "loc": [str(part) for part in err.get("loc", ())],
+            "msg": str(err.get("msg", "")),
+            "type": str(err.get("type", "")),
+        }
         for err in exc.errors()
     ]
-    return problem(request, status=422, code="validation-error", title="The request is not valid",
-                   extensions={"errors": errors})
+    return problem(
+        request, status=422, code="validation-error", title="The request is not valid", extensions={"errors": errors}
+    )
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)
     code = {404: "not-found", 405: "method-not-allowed", 413: "payload-too-large"}.get(exc.status_code, "http-error")
     title = str(exc.detail) if isinstance(exc.detail, str) else "HTTP error"
-    return problem(request, status=exc.status_code, code=code, title=title,
-                   headers=dict(exc.headers or {}))
+    return problem(request, status=exc.status_code, code=code, title=title, headers=dict(exc.headers or {}))
 
 
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:

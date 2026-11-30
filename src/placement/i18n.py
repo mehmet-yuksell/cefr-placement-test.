@@ -683,60 +683,120 @@ CEFR_SHORT: dict[str, dict[str, str]] = {
 
 FAQ: dict[str, tuple[tuple[str, str], ...]] = {
     "tr": (
-        ("Test ücretsiz mi, kayıt gerekiyor mu?",
-         ("Evet, ücretsiz ve hesap açmanız gerekmez. E-posta yalnızca testi yeniden çözdüğünüzde farklı sorular "
-         "göstermek ve yarım kalan testi geri yüklemek için kullanılır; kendisi saklanmaz.")),
-        ("Sonuç nasıl hesaplanıyor?",
-         ("Her sorunun zorluğu CEFR seviyelerine göre tahmin edilmiştir. Yanıtlarınızdan madde tepki kuramına "
-         "dayanan bir modelle yetenek tahmini yapılır ve bu tahmin A1–C2 ölçeğine yerleştirilir. Ne kadar emin "
-         "olduğumuz da ayrıca gösterilir.")),
-        ("Önceki sorulara dönebilir miyim?",
-         ("Evet, içinde bulunduğun bölümün içinde. Test üç bölümden oluşur (10 / 10 / 8 soru). Bir bölüm bitince "
-         "seviyen yeniden hesaplanır ve sonraki sorular buna göre seçilir; bu yüzden biten bölümün cevapları "
-         "kilitlenir. Bölüm sonunda «İleri»ye bastığında senden onay istenir.")),
-        ("Sonuç ne kadar güvenilir?",
-         ("Bu bir tahmindir. Simülasyonlarda sonuç vakaların yaklaşık %99'unda doğru seviyede ya da bir komşu "
-         "seviyede çıkıyor; tam isabet yaklaşık %60. Bu yüzden olasılıkları ve sınırda olup olmadığınızı açıkça "
-         "gösteriyoruz. Soru parametreleri henüz gerçek yanıtlarla kalibre edilmedi.")),
-        ("«Emin değilim» ne işe yarar?",
-         ("Bilmediğiniz bir soruyu tahmin etmeden geçmenizi sağlar ve yanlış sayılır. Tahmin şans eseri doğru "
-         "çıkabilir; «Emin değilim» ise sonucunuzu şansa bırakmaz.")),
-        ("Yarıda bırakırsam ne olur?",
-         ("Yanıtlarınız kaydedilir. Aynı e-postayla döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 "
-         "soru yanıtladıysanız «Testi bitir» ile kısmi bir sonuç da alabilirsiniz.")),
-        ("Hangi beceriler ölçülüyor?",
-         "Dilbilgisi, kelime bilgisi ve okuma. Dinleme, konuşma ve yazma bu sürümde ölçülmez."),
-        ("CEFR nedir?",
-         ("Avrupa Konseyi'nin dil yeterliliğini A1'den C2'ye altı seviyede tanımlayan ortak çerçevesidir. Okullar, "
-         "işverenler ve kurslar seviyeleri çoğunlukla bu ölçekle ifade eder.")),
+        (
+            "Test ücretsiz mi, kayıt gerekiyor mu?",
+            (
+                "Evet, ücretsiz ve hesap açmanız gerekmez. E-posta yalnızca testi yeniden çözdüğünüzde farklı sorular "
+                "göstermek ve yarım kalan testi geri yüklemek için kullanılır; kendisi saklanmaz."
+            ),
+        ),
+        (
+            "Sonuç nasıl hesaplanıyor?",
+            (
+                "Her sorunun zorluğu CEFR seviyelerine göre tahmin edilmiştir. Yanıtlarınızdan madde tepki kuramına "
+                "dayanan bir modelle yetenek tahmini yapılır ve bu tahmin A1–C2 ölçeğine yerleştirilir. Ne kadar emin "
+                "olduğumuz da ayrıca gösterilir."
+            ),
+        ),
+        (
+            "Önceki sorulara dönebilir miyim?",
+            (
+                "Evet, içinde bulunduğun bölümün içinde. Test üç bölümden oluşur (10 / 10 / 8 soru). Bir bölüm bitince "
+                "seviyen yeniden hesaplanır ve sonraki sorular buna göre seçilir; bu yüzden biten bölümün cevapları "
+                "kilitlenir. Bölüm sonunda «İleri»ye bastığında senden onay istenir."
+            ),
+        ),
+        (
+            "Sonuç ne kadar güvenilir?",
+            (
+                "Bu bir tahmindir. Simülasyonlarda sonuç vakaların yaklaşık %99'unda doğru seviyede ya da bir komşu "
+                "seviyede çıkıyor; tam isabet yaklaşık %60. Bu yüzden olasılıkları ve sınırda olup olmadığınızı açıkça "
+                "gösteriyoruz. Soru parametreleri henüz gerçek yanıtlarla kalibre edilmedi."
+            ),
+        ),
+        (
+            "«Emin değilim» ne işe yarar?",
+            (
+                "Bilmediğiniz bir soruyu tahmin etmeden geçmenizi sağlar ve yanlış sayılır. Tahmin şans eseri doğru "
+                "çıkabilir; «Emin değilim» ise sonucunuzu şansa bırakmaz."
+            ),
+        ),
+        (
+            "Yarıda bırakırsam ne olur?",
+            (
+                "Yanıtlarınız kaydedilir. Aynı e-postayla döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 "
+                "soru yanıtladıysanız «Testi bitir» ile kısmi bir sonuç da alabilirsiniz."
+            ),
+        ),
+        (
+            "Hangi beceriler ölçülüyor?",
+            "Dilbilgisi, kelime bilgisi ve okuma. Dinleme, konuşma ve yazma bu sürümde ölçülmez.",
+        ),
+        (
+            "CEFR nedir?",
+            (
+                "Avrupa Konseyi'nin dil yeterliliğini A1'den C2'ye altı seviyede tanımlayan ortak çerçevesidir. Okullar, "
+                "işverenler ve kurslar seviyeleri çoğunlukla bu ölçekle ifade eder."
+            ),
+        ),
     ),
     "en": (
-        ("Is the test free? Do I need an account?",
-         ("Yes, it is free and needs no account. Your email is only used to show you different questions when you "
-         "retake the test and to restore an unfinished test; the email itself is not stored.")),
-        ("How is the result calculated?",
-         ("Each question's difficulty has been estimated on the CEFR scale. An item response theory model turns "
-         "your answers into an ability estimate, which is placed on the A1–C2 scale. How sure we are is shown "
-         "as well.")),
-        ("Can I go back to earlier questions?",
-         ("Yes, within the part you are in. The test has three parts (10 / 10 / 8 questions). When a part ends, "
-         "your level is re-estimated and the next questions are chosen from it, so that part's answers lock. "
-         "You are asked to confirm before a part ends.")),
-        ("How reliable is the result?",
-         ("It is an estimate. In simulations the result is the right level or a neighbouring one in about 99% of "
-         "cases, and exactly right in about 60%. That is why we show the probabilities and tell you when you are "
-         "on a boundary. The question parameters have not yet been calibrated with real answers.")),
-        ("What does “I'm not sure” do?",
-         ("It lets you skip a question you don't know without guessing; it counts as wrong. A guess may be right "
-         "by luck, while “I'm not sure” keeps luck out of your result.")),
-        ("What if I stop halfway?",
-         ("Your answers are saved. Come back with the same email to continue where you stopped. If you have "
-         "answered at least 10 questions, “Finish the test” also gives you a partial result.")),
-        ("Which skills are measured?",
-         "Grammar, vocabulary and reading. Listening, speaking and writing are not measured in this version."),
-        ("What is the CEFR?",
-         ("The Council of Europe's common framework that describes language ability in six levels, A1 to C2. "
-         "Schools, employers and courses usually state levels on this scale.")),
+        (
+            "Is the test free? Do I need an account?",
+            (
+                "Yes, it is free and needs no account. Your email is only used to show you different questions when you "
+                "retake the test and to restore an unfinished test; the email itself is not stored."
+            ),
+        ),
+        (
+            "How is the result calculated?",
+            (
+                "Each question's difficulty has been estimated on the CEFR scale. An item response theory model turns "
+                "your answers into an ability estimate, which is placed on the A1–C2 scale. How sure we are is shown "
+                "as well."
+            ),
+        ),
+        (
+            "Can I go back to earlier questions?",
+            (
+                "Yes, within the part you are in. The test has three parts (10 / 10 / 8 questions). When a part ends, "
+                "your level is re-estimated and the next questions are chosen from it, so that part's answers lock. "
+                "You are asked to confirm before a part ends."
+            ),
+        ),
+        (
+            "How reliable is the result?",
+            (
+                "It is an estimate. In simulations the result is the right level or a neighbouring one in about 99% of "
+                "cases, and exactly right in about 60%. That is why we show the probabilities and tell you when you are "
+                "on a boundary. The question parameters have not yet been calibrated with real answers."
+            ),
+        ),
+        (
+            "What does “I'm not sure” do?",
+            (
+                "It lets you skip a question you don't know without guessing; it counts as wrong. A guess may be right "
+                "by luck, while “I'm not sure” keeps luck out of your result."
+            ),
+        ),
+        (
+            "What if I stop halfway?",
+            (
+                "Your answers are saved. Come back with the same email to continue where you stopped. If you have "
+                "answered at least 10 questions, “Finish the test” also gives you a partial result."
+            ),
+        ),
+        (
+            "Which skills are measured?",
+            "Grammar, vocabulary and reading. Listening, speaking and writing are not measured in this version.",
+        ),
+        (
+            "What is the CEFR?",
+            (
+                "The Council of Europe's common framework that describes language ability in six levels, A1 to C2. "
+                "Schools, employers and courses usually state levels on this scale."
+            ),
+        ),
     ),
 }
 

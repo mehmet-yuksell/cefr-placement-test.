@@ -20,8 +20,14 @@ def scored(bank, pattern):
 def test_card_has_every_section(real_bank, lang):
     responses, answers = scored(real_bank, [n % 3 != 0 for n in range(28)])
     result = score_responses(responses, complete=True)
-    card = build_card(result, answers, lang=lang, test_length=28, flags=["repeat"],
-                      passage_titles={p.id: p.title for p in real_bank.passages})
+    card = build_card(
+        result,
+        answers,
+        lang=lang,
+        test_length=28,
+        flags=["repeat"],
+        passage_titles={p.id: p.title for p in real_bank.passages},
+    )
     assert card.level == result.level and result.level in card.headline
     assert 2 <= len(card.can_do) <= 3
     assert len(card.confidence) >= 3

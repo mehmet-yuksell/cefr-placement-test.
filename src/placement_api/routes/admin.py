@@ -45,9 +45,17 @@ def sessions(
         limit=limit,
         offset=offset,
         sessions=[
-            AdminSessionOut(session_id=r.session_id, user_hash_prefix=r.user_hash[:HASH_PREFIX],
-                            attempt_no=r.attempt_no, mode=r.mode, status=r.status, started_at=r.started_at,
-                            completed_at=r.completed_at, level=r.level, scaled_score=r.scaled_score)
+            AdminSessionOut(
+                session_id=r.session_id,
+                user_hash_prefix=r.user_hash[:HASH_PREFIX],
+                attempt_no=r.attempt_no,
+                mode=r.mode,
+                status=r.status,
+                started_at=r.started_at,
+                completed_at=r.completed_at,
+                level=r.level,
+                scaled_score=r.scaled_score,
+            )
             for r in records
         ],
     )

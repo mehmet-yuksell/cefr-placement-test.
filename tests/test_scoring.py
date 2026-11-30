@@ -51,8 +51,20 @@ def test_all_correct_and_all_wrong_are_finite_and_extreme():
 
 @pytest.mark.parametrize(
     ("theta", "level"),
-    [(-2.0001, "A1"), (-2.0, "A2"), (-1.0001, "A2"), (-1.0, "B1"), (-0.0001, "B1"), (0.0, "B2"),
-     (0.9999, "B2"), (1.0, "C1"), (1.9999, "C1"), (2.0, "C2"), (-9, "A1"), (9, "C2")],
+    [
+        (-2.0001, "A1"),
+        (-2.0, "A2"),
+        (-1.0001, "A2"),
+        (-1.0, "B1"),
+        (-0.0001, "B1"),
+        (0.0, "B2"),
+        (0.9999, "B2"),
+        (1.0, "C1"),
+        (1.9999, "C1"),
+        (2.0, "C2"),
+        (-9, "A1"),
+        (9, "C2"),
+    ],
 )
 def test_cut_score_boundaries(theta, level):
     assert scoring.level_for_theta(theta) == level

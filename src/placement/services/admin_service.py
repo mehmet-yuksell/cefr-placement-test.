@@ -26,10 +26,32 @@ from placement.services.ports import IssuedToken, TokenCodec
 
 ADMIN_AUDIENCE = "placement:admin"
 ADMIN_SUBJECT = "admin"
-SESSION_COLUMNS = ("session_id", "user_hash", "attempt_no", "mode", "status", "started_at", "completed_at",
-                   "level", "scaled_score", "theta", "se", "test_length")
-RESPONSE_COLUMNS = ("session_id", "position", "item_id", "item_version", "stage", "chosen_option", "is_correct",
-                    "response_time_s", "changes", "answered_at")
+SESSION_COLUMNS = (
+    "session_id",
+    "user_hash",
+    "attempt_no",
+    "mode",
+    "status",
+    "started_at",
+    "completed_at",
+    "level",
+    "scaled_score",
+    "theta",
+    "se",
+    "test_length",
+)
+RESPONSE_COLUMNS = (
+    "session_id",
+    "position",
+    "item_id",
+    "item_version",
+    "stage",
+    "chosen_option",
+    "is_correct",
+    "response_time_s",
+    "changes",
+    "answered_at",
+)
 
 log = structlog.get_logger(__name__)
 
@@ -93,13 +115,26 @@ class AdminService:
 
     def sessions_csv(self) -> Iterator[str]:
         """CSV of every session, streamed in pages."""
+
         def rows() -> Iterator[tuple[object, ...]]:
             offset, page = 0, 500
             while True:
                 batch = self._sessions.list_sessions(limit=page, offset=offset)
                 for s in batch:
-                    yield (s.session_id, s.user_hash, s.attempt_no, s.mode, s.status, _iso(s.started_at),
-                           _iso(s.completed_at), s.level, s.scaled_score, s.theta, s.se, s.test_length)
+                    yield (
+                        s.session_id,
+                        s.user_hash,
+                        s.attempt_no,
+                        s.mode,
+                        s.status,
+                        _iso(s.started_at),
+                        _iso(s.completed_at),
+                        s.level,
+                        s.scaled_score,
+                        s.theta,
+                        s.se,
+                        s.test_length,
+                    )
                 if len(batch) < page:
                     return
                 offset += page
@@ -109,8 +144,18 @@ class AdminService:
     def responses_csv(self) -> Iterator[str]:
         """CSV of every stored answer (for item calibration), streamed."""
         rows = (
-            (e.session_id, a.position, a.item_id, a.item_version, a.stage, a.chosen_option, int(a.is_correct),
-             a.response_time_s, a.changes, _iso(a.answered_at))
+            (
+                e.session_id,
+                a.position,
+                a.item_id,
+                a.item_version,
+                a.stage,
+                a.chosen_option,
+                int(a.is_correct),
+                a.response_time_s,
+                a.changes,
+                _iso(a.answered_at),
+            )
             for e in self._sessions.iter_answers()
             for a in (e.answer,)
         )

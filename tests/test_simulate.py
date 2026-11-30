@@ -26,8 +26,20 @@ def test_routing_weights_can_be_overridden(big_bank):
 
 
 def test_simulation_reports_factor_table_and_routing(capsys):
-    code = simulate.main(["--n", "40", "--seed", "3", "--retakes", "0",
-                          "--borderline-factors", "0.5,0.3", "--routing", "A1:1,A2:2,B1:3,B2:3,C1:1"])
+    code = simulate.main(
+        [
+            "--n",
+            "40",
+            "--seed",
+            "3",
+            "--retakes",
+            "0",
+            "--borderline-factors",
+            "0.5,0.3",
+            "--routing",
+            "A1:1,A2:2,B1:3,B2:3,C1:1",
+        ]
+    )
     out = capsys.readouterr().out
     assert code in (0, 1)
     assert "routing weights:" in out

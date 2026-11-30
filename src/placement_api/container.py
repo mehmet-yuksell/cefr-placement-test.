@@ -78,5 +78,13 @@ def build_container(
         password=settings.admin_password.get_secret_value() if settings.admin_password else None,
         token_ttl_s=settings.admin_token_ttl_minutes * 60,
     )
-    return Container(settings, engine, sessions, items, tests, admin, telemetry,
-                     SlidingWindowLimiter(limit=settings.rate_limit_per_minute))
+    return Container(
+        settings,
+        engine,
+        sessions,
+        items,
+        tests,
+        admin,
+        telemetry,
+        SlidingWindowLimiter(limit=settings.rate_limit_per_minute),
+    )

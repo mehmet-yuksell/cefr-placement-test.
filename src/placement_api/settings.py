@@ -29,14 +29,16 @@ class Settings(BaseSettings):
     # Secrets. Multi-instance deployments must set PLACEMENT_SECRET_KEY (64+ hex characters) on every replica;
     # otherwise a key file is created on first use (single node only).
     secret_key: SecretStr | None = None
-    key_file: Path = Field(default=DATA_DIR / "secret.key", validation_alias=AliasChoices(
-        "PLACEMENT_KEY_FILE", "PLACEMENT_KEY"))
+    key_file: Path = Field(
+        default=DATA_DIR / "secret.key", validation_alias=AliasChoices("PLACEMENT_KEY_FILE", "PLACEMENT_KEY")
+    )
     admin_password: SecretStr | None = None
 
     # Test behaviour.
     seed: int | None = None
-    allow_fixed_mode: bool = Field(default=False, validation_alias=AliasChoices(
-        "PLACEMENT_ALLOW_FIXED_MODE", "PLACEMENT_ALLOW_FIXED"))
+    allow_fixed_mode: bool = Field(
+        default=False, validation_alias=AliasChoices("PLACEMENT_ALLOW_FIXED_MODE", "PLACEMENT_ALLOW_FIXED")
+    )
     session_idle_ttl_minutes: int = Field(default=120, ge=5)
     token_ttl_hours: int = Field(default=24, ge=1, le=168)
     admin_token_ttl_minutes: int = Field(default=60, ge=5, le=1440)
