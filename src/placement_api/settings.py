@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     allow_fixed_mode: bool = Field(
         default=False, validation_alias=AliasChoices("PLACEMENT_ALLOW_FIXED_MODE", "PLACEMENT_ALLOW_FIXED")
     )
+    # Test form for new sessions: "linear" (every question open from the start, default) or "adaptive" (multistage;
+    # a part opens when the previous one is answered). Running sessions keep the form they started with.
+    test_mode: Literal["linear", "adaptive"] = "linear"
     # Rapid-guess handling: off (plain scores), flag (warn only) or exclude (drop rapid answers from the score).
     rapid_guess_mode: Literal["off", "flag", "exclude"] = "off"
     # Listening module: off by default; when on, the bank must contain listening items.

@@ -3,8 +3,8 @@
 At the end of a part (stage) theta is estimated from that part's answers and the next part's items are chosen
 from it. Answers may now be changed at any time, including after their part ended, so the service replays a
 session with the correctness each answer had at that moment, ``responses.routed_correct``, while scoring uses the
-current ``is_correct``. It is set for a whole part when its last missing answer arrives; NULL means the part is
-still open.
+current ``is_correct``. It is set for a whole block (an adaptive part, or a whole linear form) when its last
+missing answer arrives; NULL means the block is still open.
 
 Existing rows are backfilled with ``is_correct``: until now a part's answers were locked when it ended, so their
 current correctness is exactly the one that routed the test.

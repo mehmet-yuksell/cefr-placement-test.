@@ -1,8 +1,10 @@
 # English Placement Test
 
 A web-based English placement test that gives a **CEFR-aligned estimate** (A1–C2) in about 15 minutes. It measures
-grammar, vocabulary and reading with an on-the-fly multistage adaptive test (3PL, EAP), and ends with a diagnostic
-result card in Turkish (default) or English, downloadable as PDF or Markdown.
+grammar, vocabulary and reading with 28 items scored by 3PL/EAP. By default every test-taker gets their own
+randomly assembled form, easy to hard, with every question open from the start; an on-the-fly multistage adaptive
+form is available as a setting (`PLACEMENT_TEST_MODE=adaptive`). It ends with a diagnostic result card in Turkish
+(default) or English, downloadable as PDF or Markdown.
 
 > This is a CEFR-aligned estimate, not an official certification. All item parameters are provisional expert
 > estimates until they are calibrated with real response data. All 144 items are original.
@@ -16,8 +18,10 @@ sertifika değil, CEFR ile hizalanmış bir tahmindir.
   (FastAPI) ve web (Next.js).
 - **Ne ölçülür:** dilbilgisi, kelime ve okuma. Dinleme modülü altyapısı hazır ama varsayılan olarak kapalı
   (`PLACEMENT_LISTENING_ENABLED`); gerçek ses kayıtları ve dinleme soruları henüz yok.
-- **Sınav ekranı:** kilit yok; açılmış her soruya istenen zaman gidilip cevap değiştirilebilir, soru atlanabilir.
-  Bir bölümün bütün soruları cevaplanınca sonraki bölüm açılır (ADR 0010). Soru gezgini, klavye
+- **Sınav ekranı:** 28 sorunun hepsi baştan açık; istenen soruya (ör. 28'e, sonra 2'ye) istenen zaman gidilir,
+  soru atlanır, cevap test bitene kadar değiştirilir (ADR 0011). Her teste özel, kolaydan zora rastgele bir form
+  seçilir; uyarlamalı form `PLACEMENT_TEST_MODE=adaptive` ile açılabilir (o zaman bir bölüm bitince sonraki açılır,
+  ADR 0010). Simülasyonda tam isabet %57,8, bir seviye içinde %98,6 (uyarlamalıda %62,5 ve %99,1). Soru gezgini, klavye
   kısayolları (`1–4`/`A–D` seç, `5` emin değilim, `Enter` ileri, `Backspace` veya `Shift+←` geri).
 - **Sonuç:** seviye ve olasılıklar (sınırda durumu dahil), "İngilizce DNA'nız" alan çubukları, en sık 3 hata ve
   nedenleri, çalışma planı, PDF/Markdown, isteğe bağlı ve geri alınabilir paylaşım bağlantısı
@@ -50,7 +54,8 @@ sertifika değil, CEFR ile hizalanmış bir tahmindir.
 Design decisions are recorded as ADRs in [docs/adr](docs/adr/README.md): layering and stateless replay (0001),
 persistence and optimistic locking (0002), API contract and tokens (0003), observability (0004), frontend (0005),
 removal of Streamlit and how its tests were migrated (0006), deployment and scaling (0007), Redis rate limiting and
-signed share ids (0008), no email and optional Google sign-in (0009), free navigation with frozen routing (0010).
+signed share ids (0008), no email and optional Google sign-in (0009), free navigation with frozen routing (0010), the
+linear form as the default (0011).
 Psychometric judgement
 calls stay in [DECISIONS.md](DECISIONS.md).
 
@@ -126,7 +131,8 @@ All settings are environment variables (an optional `.env` is read too).
 | `PLACEMENT_LOG_LEVEL` / `PLACEMENT_LOG_JSON` | `INFO` / `true` | structlog output |
 | `PLACEMENT_METRICS_ENABLED` | `true` | Prometheus endpoint `/metrics` |
 | `PLACEMENT_SEED` | – | Fixed base seed (attempt n uses base + n); for reproducible runs only |
-| `PLACEMENT_ALLOW_FIXED_MODE` | `false` | Allows the non-adaptive fixed form (`mode: "fixed"`) |
+| `PLACEMENT_TEST_MODE` | `linear` | Form of new tests: `linear` (all questions open from the start) or `adaptive` (multistage) |
+| `PLACEMENT_ALLOW_FIXED_MODE` | `false` | Allows the fixed form, the same for everyone (`mode: "fixed"`; comparison only) |
 | `PLACEMENT_REDIS_URL` | – | Shared rate-limit windows for all replicas; memory fallback if Redis is down |
 | `PLACEMENT_RAPID_GUESS_MODE` | `off` | `flag` warns about rapid guessing, `exclude` also drops rapid answers from the score |
 | `PLACEMENT_LISTENING_ENABLED` | `false` | Listening quota (20%); needs listening items with clips in the bank |
@@ -188,7 +194,14 @@ OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `applica
 
 ## How the test works
 
-**Design.**
+**Default form (`linear`, ADR 0011).** All 28 items are chosen when the test starts: the targets are spread evenly
+over the A1–C2 anchors, easiest first, and each position takes one of the 5 units closest to its target at random
+(seeded per session), with the same content quotas, passage handling and no-repeat rule as the adaptive form. Every
+question can be opened, skipped and changed at any time until the test is finished; the score uses the final
+answers. The price is precision: 57.8% exact and 98.6% within one level against 62.5% and 99.1% for the adaptive
+form (simulation below).
+
+**Adaptive form (`PLACEMENT_TEST_MODE=adaptive`).**
 - **Routing stage:** 10 items aimed at 1 A1, 2 A2, 3 B1, 3 B2 and 1 C1 anchor.
 - **Re-estimation:** theta is re-estimated by EAP after each stage. The targeted stage aims at `theta − 0.31`, where
   an item with c = 0.25 is most informative; the refinement stage aims halfway between theta and the nearest cut.
@@ -230,14 +243,14 @@ OK: item bank passed all checks.
 
 ### Gate 2: tests
 
-- **Python:** 284 tests (276 on SQLite; 8 more against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set),
+- **Python:** 287 tests (279 on SQLite; 8 more against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set),
   97% line coverage of `placement` and `placement_api`; `mypy --strict` reports no issues in 47 source files;
   `ruff check` and `ruff format --check` are clean. They cover the engine and scoring, the SQL repository
   (lifecycle, legacy database upgrade, racing writers, racing starts), the application services (answering a part in
   any order, frozen routing, editing closed parts, finishing, resume), the HTTP API (auth, no key leakage,
   idempotency, `If-Match`, concurrency, expiry, rate limiting, admin, metrics, JSON logs without identifiers, Google
   ID-token checks against a local RSA key), the CLI and the frontend contract.
-- **Frontend:** 40 Vitest tests (formatter, navigator rules, API client, drift-free timer, every keyboard shortcut,
+- **Frontend:** 41 Vitest tests (formatter, navigator rules, jumping anywhere in the linear form, API client, drift-free timer, every keyboard shortcut,
   skipping and returning, opening the next part, editing an earlier part, the finish confirmation, the audio
   player's play limit, domain bars, borderline state, the start card with and without Google, the share flow and
   the verify reader's 404), `tsc` strict and type-aware ESLint.
@@ -275,6 +288,17 @@ within one level         99.4%
 GATE within-one-level >= 95% (ideal): 99.1% -> PASS
 ```
 
+**Linear form** (`--mode linear`, the default for new tests; full output in `docs/simulation_linear.txt`):
+
+```
+                         ideal     misspecified
+exact CEFR agreement     57.8%     55.1%
+within one level         98.6%     97.5%
+mean SE                  0.552     0.554
+RMSE of theta            0.586     0.619
+retakes (3 attempts)     0 repeated items
+```
+
 A 40-item run (`--length 40`, no code change) gives 66.4% exact and 99.6% within one level against a 65.7%
 oracle ceiling (`docs/simulation_40.txt`). Length, not routing, limits accuracy: 28 items give an SE of about
 0.47 even with perfect targeting.
@@ -285,14 +309,15 @@ Three simulated learners answer with the 3PL probability for their true ability,
 the frontend sends:
 
 ```
-A2-like: true theta -1.5 -> headline A2 (28 answers)
-B2-like: true theta +0.5 -> headline B2 (28 answers)
+A2-like: true theta -1.5 -> headline B1 (28 answers)
+B2-like: true theta +0.5 -> headline B1 (28 answers)
 C1-like: true theta +1.5 -> headline C1 (28 answers)
 ```
 
 The result cards are in [docs/run_through_en.md](docs/run_through_en.md) and
-[docs/run_through_tr.md](docs/run_through_tr.md). Run through the old Streamlit app with the same seeds, they are
-byte-for-byte identical (ADR 0006), which is the evidence that the refactor did not change behaviour.
+[docs/run_through_tr.md](docs/run_through_tr.md). They use the default linear form. Each persona is one random draw,
+so a single miss says little, but it is in line with the lower precision above; with the adaptive form the same
+seeds gave A2, B2 and C1, byte-for-byte identical to the old Streamlit app (ADR 0006).
 
 ## Deployment
 
@@ -319,7 +344,8 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
 - **Provisional parameters.** Every difficulty is an expert estimate (CEFR anchor ± 0.3), and every item uses
   a = 1.0 and c = 0.25. Nothing has been calibrated against real responses (see `docs/EXTENSIONS.md` §d).
 - **Simulation-only evidence** for accuracy; real examinees and testlet effects will lower agreement.
-- **Precision.** 28 four-option items cannot reach 70% exact CEFR agreement even in theory (oracle 63.9%).
+- **Precision.** 28 four-option items cannot reach 70% exact CEFR agreement even in theory (oracle 63.9%). The
+  default linear form gives up adaptivity for free navigation: 57.8% exact, 98.6% within one level (ADR 0011).
 - **Bank size.** New items for 5 attempts per user; from the 6th on, the oldest-seen items are reused (logged).
 - **Identity.** Without Google sign-in a user is a browser: clearing site data or switching browsers starts a
   new user (new no-repeat history, no resume). Google sign-in links devices but is optional.
@@ -331,7 +357,7 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
 - **Listening:** the infrastructure is in place (off by default), but there are no real recordings or listening
   items; the two sample clips are synthetic tones for tests. Plays are counted per item, so the items of one audio
   passage each get two plays, and the server trusts the play count the client reports.
-- **Free navigation and gaming.** Because earlier parts stay editable, someone can answer part 1 badly to get easier
+- **Free navigation and gaming (adaptive form only).** Because earlier parts stay editable, someone can answer part 1 badly to get easier
   items and then correct it. The score then rests on easy items and is less precise; this is not detected yet
   (ADR 0010).
 - **Not measured:** speaking and writing.

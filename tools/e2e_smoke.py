@@ -3,11 +3,10 @@
     python tools/e2e_smoke.py --base-url http://localhost:3000 --screenshots docs/screenshots/web
 
 It walks the whole test-taker journey through the web frontend and the API:
-landing page and language switch, start, skipping a question and coming back,
-the next part opening without a lock, going back to an earlier part and
-changing an answer, reloading mid-test, the finish confirmation, the result
-page and the PDF download, and a 375 px wide phone layout without horizontal
-scrolling.
+landing page and language switch, start, every question open from the start
+(skipping one, jumping to question 28 and back to 2), changing an earlier
+answer, reloading mid-test, the finish confirmation, the result page and the
+PDF download, and a 375 px wide phone layout without horizontal scrolling.
 Exit status 0 means every check passed.
 """
 
@@ -21,7 +20,6 @@ from pathlib import Path
 from playwright.sync_api import Page, expect, sync_playwright
 
 TEST_LENGTH = 28
-STAGE_ENDS = (10, 20, 28)
 
 
 def option(page: Page, index: int):
@@ -93,20 +91,18 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         page.keyboard.press("Enter")
         expect(page.locator("form p[aria-live]").first).to_contain_text("2")
 
-        # Skip question 2, answer the rest of part 1: the test comes back to the skipped question.
-        answer(page, None)
-        expect(page.locator("form p[aria-live]").first).to_contain_text("3")
-        for _ in range(STAGE_ENDS[0] - 2):
-            answer(page)
+        # Every question is open: skip question 2, jump to the last one, answer it, and come back to 2.
         nav = page.get_by_role("navigation")
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 2:"))).to_have_attribute("aria-current", "step")
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 11:"))).to_be_disabled()  # part 2 not open yet
-        shot(page, "03-skip-and-return")
-        # Its answer completes part 1: part 2 opens with no confirmation and nothing is locked.
+        expect(nav.locator("button[data-state]:disabled")).to_have_count(0)
+        answer(page, None)
+        expect(page.locator("form p[aria-live]").first).to_contain_text("3 /")
+        nav.get_by_role("button", name=re.compile(rf"^Soru {TEST_LENGTH}:")).click()
+        expect(page.locator("form p[aria-live]").first).to_contain_text(f"{TEST_LENGTH} /")
         answer(page, 1)
+        expect(nav.get_by_role("button", name=re.compile(r"^Soru 2:"))).to_have_attribute("aria-current", "step")
         expect(page.get_by_role("dialog")).to_have_count(0)
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 11:"))).to_have_attribute("aria-current", "step")
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_enabled()
+        page.wait_for_timeout(400)  # let the navigator's colour transition settle before the screenshot
+        shot(page, "03-jump-anywhere")
 
         # Back into part 1 (already routed) and change the answer given with the keyboard.
         nav.get_by_role("button", name=re.compile(r"^Soru 1:")).click()
@@ -121,7 +117,7 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
 
         # A reload keeps the test (the answers live on the server) and continues at the first open question.
         page.reload()
-        expect(page.locator("form p[aria-live]").first).to_contain_text("11")
+        expect(page.locator("form p[aria-live]").first).to_contain_text("2 /")
         expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_enabled()
 
         # Answer everything; then the finish confirmation appears.

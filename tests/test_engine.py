@@ -155,16 +155,33 @@ def test_guards(big_bank):
     assert engine.stage_of(engine.new_test(big_bank, seed=1), 27) == 3
 
 
-def test_fill_stage_selects_what_answering_one_by_one_would(big_bank):
+def test_fill_open_selects_what_answering_one_by_one_would(big_bank):
     for seed in (1, 7, 21):
         original = run(big_bank, knows_up_to(0.3), seed=seed)
         state = engine.new_test(big_bank, seed=seed)
-        engine.fill_stage(state, big_bank)
+        engine.fill_open(state, big_bank)
         assert state.selected == original.selected[:10] and state.answers == []
         for pos in range(10):
             engine.record_answer(state, big_bank, state.selected[pos], original.answers[pos])
-        engine.fill_stage(state, big_bank)
+        engine.fill_open(state, big_bank)
         assert state.selected == original.selected[:20]
+
+
+def test_a_linear_form_is_selected_whole_at_the_start_easiest_first(big_bank):
+    first, second = (engine.new_test(big_bank, seed=seed, mode="linear") for seed in (1, 2))
+    for state in (first, second):
+        engine.fill_open(state, big_bank)
+        assert len(state.selected) == 28 and state.answers == []
+        kinds = Counter(engine.kind_of(big_bank.get(i)) for i in state.selected)
+        assert kinds == {f"{t}/{d}": n for (t, d), n in slot_quotas().items()}
+    assert first.selected != second.selected  # every session draws its own form
+    b = [big_bank.get(i).difficulty_b for i in first.selected]
+    assert sum(b[:7]) / 7 < sum(b[-7:]) / 7  # easy to hard
+    # Answers never change a linear form: one by one, with any answers, the same items come.
+    original = run(big_bank, knows_up_to(-2.0), seed=1, mode="linear")
+    assert original.selected == first.selected
+    rebuilt = engine.replay_stages(big_bank, {p: (first.selected[p], True) for p in (27, 1, 14)}, seed=1, mode="linear")
+    assert rebuilt.selected == first.selected and not rebuilt.finished
 
 
 def routing(state, upto):

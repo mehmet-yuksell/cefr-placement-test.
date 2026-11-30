@@ -502,3 +502,24 @@ before building, the owner chose "adaptive, unlocked" over a fixed linear form a
   is one bulk SQL update that does not score). The front end prompts to finish as soon as everything is answered.
 - **Known risk:** deliberately failing a part to get easier items and then correcting it (the Wainer strategy) is
   possible and not flagged. A possible follow-up is a flag when many routed answers change after their part closed.
+
+## Every question open from the start (ADR 0011)
+
+The request: "hepsi için kiliti kaldır, istediği zaman 28'e, istediği zaman 2'ye ya da herhangi bir soruya
+gelebilsin". The earlier option list had already said that this needs a non-adaptive form and costs accuracy; the
+cost was measured again before building (adaptive 62.5% exact / 99.1% within one; linear 57.8% / 98.6%).
+
+- **A random linear form, not the existing fixed form.** Reason: the fixed form gives every first-time taker the same
+  28 items, which spreads the answers to the whole bank around and makes exposure lopsided. The linear form keeps the
+  fixed form's target layout but draws among the 5 nearest units per position with the session seed, exactly like the
+  adaptive form, so every test is different and retakes still avoid seen items. Accuracy is the same as the fixed
+  form's (57.8% vs 58.2%, within noise).
+- **Easiest first.** Reason: a short warm-up of A1 items helps nervous learners, and anyone may jump ahead anyway.
+- **Adaptive kept as a setting** (`PLACEMENT_TEST_MODE`), because it is more precise and the work of ADR 0010 is
+  still valid there. The default simulation (`tools/simulate.py` with no `--mode`) still runs the adaptive form, so
+  its output stays comparable across versions; the linear figures are in `docs/simulation_linear.txt`.
+- **The part labels (Warm-up, Adapt, Fine-tune) and the part-wise progress bar are hidden for a linear form**;
+  one progress bar is shown. The note about parts opening appears only in the adaptive form.
+- **Routing freeze generalised:** the repository's `routes_from` marks every answer from the start of the closed
+  block, which is one part in adaptive mode and the whole form in linear mode (it used to select by stage number).
+- **Persona run-throughs regenerated** with the linear form (B1, B1, C1 for A2-, B2- and C1-like learners).

@@ -16,10 +16,13 @@ const LENGTH = 6;
 const SIZES = [2, 2, 2];
 const ENDS = [2, 4, 6];
 
-/** The server's view: every part up to the first one with a missing answer is served. */
-function session(answered: number[], overrides: Partial<Session> = {}): Session {
+type Mode = "adaptive" | "linear";
+
+/** The server's view: a linear form serves everything; adaptive serves every part up to the first incomplete one. */
+function session(answered: number[], overrides: Partial<Session> = {}, mode: Mode = "adaptive"): Session {
   const done = new Set(answered);
-  const servedTo = ENDS.find((end) => Array.from({ length: end }, (_, p) => p).some((p) => !done.has(p))) ?? LENGTH;
+  const firstOpen = ENDS.find((end) => Array.from({ length: end }, (_, p) => p).some((p) => !done.has(p))) ?? LENGTH;
+  const servedTo = mode === "linear" ? LENGTH : firstOpen;
   const positions = Array.from({ length: servedTo }, (_, p) => ({
     position: p,
     item_id: `I${p}`,
@@ -31,7 +34,7 @@ function session(answered: number[], overrides: Partial<Session> = {}): Session 
   return {
     session_id: "s1",
     attempt_no: 1,
-    mode: "adaptive",
+    mode,
     status: "in_progress",
     version: done.size,
     length: LENGTH,
@@ -72,15 +75,15 @@ function question(itemId: string, selected: string | null = null): Question {
   };
 }
 
-function fakeClient(answeredAtStart: number[]) {
+function fakeClient(answeredAtStart: number[], mode: Mode = "adaptive") {
   const answered = [...answeredAtStart];
   const stored: Record<string, string> = Object.fromEntries(answered.map((p) => [`I${p}`, `I${p}-one`]));
-  let state = session(answered);
+  let state = session(answered, {}, mode);
   const answer = vi.fn((_token: string, body: { position: number; item_id: string; option_id: string }) => {
     stored[body.item_id] = body.option_id;
     if (!answered.includes(body.position)) answered.push(body.position);
-    const next = session(answered);
-    const opened = next.positions.length > state.positions.length || (next.ready_to_finish && !state.ready_to_finish);
+    const next = session(answered, {}, mode);
+    const opened = next.positions.length > state.positions.length;
     state = opened ? { ...next, stage_completed: Math.floor(body.position / 2) + 1 } : next;
     return Promise.resolve(state);
   });
@@ -115,6 +118,26 @@ describe("TestRunner", () => {
   beforeEach(() => {
     push.mockReset();
     saveSession({ token: "tok", sessionId: "s1" });
+  });
+
+  it("in the linear form, jumps straight to the last question and back to the second", async () => {
+    const user = userEvent.setup();
+    const { client, answer } = fakeClient([], "linear");
+    renderRunner(client);
+    await screen.findByText(/Stem of I0/);
+    const nav = screen.getByRole("navigation");
+    expect(within(nav).getAllByRole("button").every((box) => !box.hasAttribute("disabled"))).toBe(true);
+    expect(screen.queryByText("Isınma")).not.toBeInTheDocument(); // a linear form has no parts
+
+    await user.click(within(nav).getByRole("button", { name: /Soru 6:/ }));
+    expect(await screen.findByText(/Stem of I5/)).toBeInTheDocument();
+    await choose(user, "two");
+    await user.click(screen.getByRole("button", { name: /İleri/ }));
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 5 })));
+    expect(await screen.findByText(/Stem of I0/)).toBeInTheDocument(); // the first unanswered one
+
+    await user.click(within(nav).getByRole("button", { name: /Soru 2:/ }));
+    expect(await screen.findByText(/Stem of I1/)).toBeInTheDocument();
   });
 
   it("answers a part in any order, skips, and opens the next part without asking", async () => {

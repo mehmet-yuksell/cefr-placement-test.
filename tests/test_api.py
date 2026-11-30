@@ -232,8 +232,21 @@ def test_questions_never_reveal_the_key_or_unserved_items(api):
     assert api.get("/api/test/question/NOPE-001", headers=auth(token)).status_code == 403
 
 
-def test_parts_are_answered_in_any_order_and_nothing_locks(api):
+def test_every_question_can_be_opened_and_answered_at_any_time(api):
     s = start(api)
+    token, session = s["token"], s["session"]
+    assert session["mode"] == "linear" and len(session["positions"]) == TEST_LENGTH
+    for position in (TEST_LENGTH - 1, 1):  # straight to the last question, then to the second
+        item_id = session["positions"][position]["item_id"]
+        assert api.get(f"/api/test/question/{item_id}", headers=auth(token)).json()["editable"] is True
+        r = answer(api, token, session, position=position)
+        assert r.status_code == 200, r.text
+        session = r.json()
+    assert session["current_position"] == 0 and session["answered"] == 2 and not session["ready_to_finish"]
+
+
+def test_adaptive_parts_are_answered_in_any_order_and_nothing_locks(api):
+    s = start(api, mode="adaptive")
     token, session = s["token"], s["session"]
     assert len(session["positions"]) == 10 and session["current_position"] == 0
     assert all(p["editable"] and not p["answered"] for p in session["positions"])

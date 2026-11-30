@@ -8,13 +8,14 @@ import { formatClock, useElapsed } from "@/lib/useElapsed";
 interface HeaderProps {
   position: number;
   total: number;
-  stage: number;
+  /** The adaptive part (null: a linear form, which has no parts). */
+  stage: number | null;
   stageSizes: number[];
   answered: number;
   type: string;
 }
 
-/** Question counter, stage and type tags, and a progress bar split into the three parts. */
+/** Question counter, part and type tags, and a progress bar split into the parts (one bar for a linear form). */
 export function QuestionHeader({ position, total, stage, stageSizes, answered, type }: HeaderProps) {
   const { t } = useI18n();
   const segments = stageSizes.map((size, index) => {
@@ -28,7 +29,7 @@ export function QuestionHeader({ position, total, stage, stageSizes, answered, t
           {position + 1} <small className="font-semibold text-muted">/ {total}</small>
         </p>
         <div className="flex flex-wrap gap-1.5">
-          <span className="tag-brand">{t(`stage_${stage}` as MessageKey)}</span>
+          {stage !== null && <span className="tag-brand">{t(`stage_${stage}` as MessageKey)}</span>}
           <span className="tag">{t(`type_${type}` as MessageKey)}</span>
         </div>
       </div>

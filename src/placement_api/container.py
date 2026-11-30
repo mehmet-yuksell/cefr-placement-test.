@@ -84,6 +84,7 @@ def build_container(
             session_idle_ttl=settings.session_idle_ttl,
             token_ttl=settings.token_ttl,
             allow_fixed_mode=settings.allow_fixed_mode,
+            default_mode=settings.test_mode,
             rapid_guess_mode=settings.rapid_guess_mode,
             listening_enabled=settings.listening_enabled,
             audio_dir=settings.audio_dir,

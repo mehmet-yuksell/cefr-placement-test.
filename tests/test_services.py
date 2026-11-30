@@ -89,9 +89,28 @@ def test_full_test_completes_scores_and_persists(env):
     assert bundle.n_correct == sum(1 for a in repo.answers(stored.session_id) if a.is_correct)
 
 
-def test_a_part_is_served_in_full_and_answered_in_any_order(env):
+def test_the_default_linear_form_opens_every_question_at_once(env):
     service, repo, _, bank = env
     snap = service.start(USER).snapshot
+    assert snap.record.mode == "linear" and len(snap.served) == TEST_LENGTH
+    served = list(snap.state.selected)
+    for position in (27, 1, 14):  # the last question first, then anywhere
+        snap = answer_at(service, snap, bank, position, correct=False)
+        assert snap.stage_completed is None and snap.state.selected == served
+    assert snap.current_position == 0 and not snap.ready_to_finish
+    snap = answer_at(service, snap, bank, 27, correct=True)  # change it again
+    assert repo.answers(snap.record.session_id)[-1].changes == 1
+    for position in range(TEST_LENGTH):
+        if position not in snap.by_position:
+            snap = answer_at(service, snap, bank, position)
+    assert snap.ready_to_finish and snap.state.selected == served and snap.stage_completed is None
+    assert all(a.routed_correct is not None for a in repo.answers(snap.record.session_id))
+    assert service.finish(snap.record, abandon=False).record.status == "completed"
+
+
+def test_an_adaptive_part_is_served_in_full_and_answered_in_any_order(env):
+    service, repo, _, bank = env
+    snap = service.start(USER, mode="adaptive").snapshot
     assert [p.position for p in snap.served] == list(range(10)) and snap.current_position == 0
     for position in (9, 3, 0):
         snap = answer_at(service, snap, bank, position)
@@ -108,7 +127,7 @@ def test_a_part_is_served_in_full_and_answered_in_any_order(env):
 
 def test_closed_parts_stay_editable_without_changing_later_items(env):
     service, repo, _, bank = env
-    snap = run_to(service, service.start(USER).snapshot, bank, 15)
+    snap = run_to(service, service.start(USER, mode="adaptive").snapshot, bank, 15)
     served = list(snap.state.selected)
     first = snap.by_position[0]
     snap = answer_at(service, snap, bank, 0, correct=not first.is_correct, ms=1000)
@@ -177,7 +196,7 @@ def test_result_uses_the_changed_answers(env):
 
 def test_future_positions_and_wrong_items_are_rejected(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(USER).snapshot, bank, 2)
+    snap = run_to(service, service.start(USER, mode="adaptive").snapshot, bank, 2)
     with pytest.raises(InvalidStageTransitionError, match="not been reached"):
         service.answer(
             snap.record, position=15, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1

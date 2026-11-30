@@ -167,6 +167,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
   const selected = itemId ? (drafts[itemId] ?? question?.selected_option_id ?? null) : null;
   const ends = stageEnds(session.stage_sizes);
   const stage = (question?.stage ?? session.current_stage) || 1;
+  const adaptive = session.mode === "adaptive";
   const canGoBack = canView(viewPos - 1, session.positions);
   const canGoForward = canView(viewPos + 1, session.positions) || (session.current_position ?? viewPos) !== viewPos;
   const token = creds.token;
@@ -278,8 +279,8 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         <QuestionHeader
           position={viewPos}
           total={session.length}
-          stage={stage}
-          stageSizes={session.stage_sizes}
+          stage={adaptive ? stage : null}
+          stageSizes={adaptive ? session.stage_sizes : [session.length]}
           answered={session.answered}
           type={question?.type ?? "cloze"}
         />
@@ -349,7 +350,10 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
             {!busy && <ArrowRight aria-hidden className="h-4 w-4" />}
           </button>
         </div>
-        <p className="note">{t("no_back_note")}</p>
+        <p className="note">
+          {t("no_back_note")}
+          {adaptive && ` ${t("adaptive_note")}`}
+        </p>
         {session.ready_to_finish && (
           <div className="mt-4 flex flex-col items-start gap-3 rounded-tile border border-brand-line bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-small font-semibold text-ink">{t("ready_note")}</p>

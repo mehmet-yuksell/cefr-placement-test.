@@ -53,14 +53,15 @@ export function Navigator({ states, onSelect, disabled }: Props) {
           );
         })}
       </ol>
-      <Legend />
+      <Legend states={states} />
     </nav>
   );
 }
 
-function Legend() {
+/** Explains the box styles; "upcoming" only when later parts exist (adaptive form). */
+function Legend({ states }: { states: BoxState[] }) {
   const { t } = useI18n();
-  const order: BoxState[] = ["current", "answered", "open", "upcoming"];
+  const order: BoxState[] = ["current", "answered", "open", ...(states.includes("upcoming") ? (["upcoming"] as const) : [])];
   return (
     <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[0.78rem] text-muted" aria-hidden>
       {order.map((state) => (

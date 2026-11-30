@@ -2093,6 +2093,7 @@
             "type": "string",
             "enum": [
               "adaptive",
+              "linear",
               "fixed"
             ],
             "title": "Mode"
@@ -2291,13 +2292,21 @@
             "description": "Optional Google Sign-In ID token. When present it identifies the user and device_id is ignored."
           },
           "mode": {
-            "type": "string",
-            "enum": [
-              "adaptive",
-              "fixed"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adaptive",
+                  "linear",
+                  "fixed"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Mode",
-            "default": "adaptive"
+            "description": "Test form; null uses the server's PLACEMENT_TEST_MODE (fixed needs permission)."
           },
           "resume": {
             "type": "boolean",

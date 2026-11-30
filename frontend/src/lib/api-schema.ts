@@ -749,7 +749,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "adaptive" | "fixed";
+            mode: "adaptive" | "linear" | "fixed";
             /**
              * Status
              * @enum {string}
@@ -839,10 +839,9 @@ export interface components {
             google_credential?: string | null;
             /**
              * Mode
-             * @default adaptive
-             * @enum {string}
+             * @description Test form; null uses the server's PLACEMENT_TEST_MODE (fixed needs permission).
              */
-            mode: "adaptive" | "fixed";
+            mode?: ("adaptive" | "linear" | "fixed") | null;
             /**
              * Resume
              * @default false

@@ -11,13 +11,14 @@ request, and a crash between two requests loses nothing that was acknowledged.
 
 Navigation
 ----------
-Nothing is locked. The open part (stage) is selected in full, so its questions
-can be answered in any order and skipped; when its last missing answer arrives
-the part routes the test (theta is estimated and the next part is selected)
-and the next part opens. Every answer, in any part, can be changed until the
-test is finished. A part routes the test once, with the answers it had at that
-moment (stored as ``routed_correct``), so later changes never change which
-items were shown; the score always uses the current answers.
+Nothing is locked. In the default linear form all items are selected when the
+test starts, so any question can be opened, skipped or changed at any time. In
+the adaptive form the open part (stage) is selected in full; when its last
+missing answer arrives it routes the test (theta is estimated and the next part
+is selected) and the next part opens. Either way every answer can be changed
+until the test is finished. A block of answers routes the test once, with the
+answers it had at that moment (stored as ``routed_correct``), so later changes
+never change which items were shown; the score always uses the current answers.
 
 The psychometric logic (item selection, 3PL/EAP scoring, stage boundaries,
 cut scores) lives unchanged in :mod:`placement.engine` and
@@ -102,6 +103,8 @@ class TestSettings:
     session_idle_ttl: timedelta = timedelta(hours=2)
     token_ttl: timedelta = timedelta(hours=24)
     allow_fixed_mode: bool = False
+    # Form of new sessions: "linear" (every question open from the start) or "adaptive" (multistage).
+    default_mode: SessionMode = "linear"
     test_length: int = TEST_LENGTH
     rapid_guess_mode: RapidGuessMode = "off"
     # Listening (PLACEMENT_LISTENING_ENABLED): a content quota for new sessions, clips served from audio_dir.
@@ -276,7 +279,7 @@ class TestService:
         self,
         identity: Identity,
         *,
-        mode: SessionMode = "adaptive",
+        mode: SessionMode | None = None,
         resume: bool = False,
         force_new: bool = False,
         resume_token: str | None = None,
@@ -288,6 +291,7 @@ class TestService:
         unfinished attempt exists and the caller asked for neither ``resume`` nor ``force_new``; its extensions say
         how far it got and whether this caller may resume it.
         """
+        mode = mode or self._settings.default_mode
         if mode == "fixed" and not self._settings.allow_fixed_mode:
             raise FeatureDisabledError("the fixed form is disabled")
         user_hash = hash_identity(identity, self._hash_key)
@@ -466,11 +470,12 @@ class TestService:
                     answered_at=now,
                     play_count=plays,
                 ),
-                closes_stage=closes,
+                routes_from=len(snapshot.state.answers) if closes else None,
             )
             self._telemetry.answer_recorded(item_id=item_id, changed=False)
-            log.info("answer_recorded", position=position, closes_stage=closes)
-            completed = stage if closes else None
+            log.info("answer_recorded", position=position, closes_block=closes)
+            # Only an adaptive part opens a next part; a linear form is complete when its block closes.
+            completed = stage if closes and record.mode == "adaptive" else None
         else:
             updated = self._sessions.change_answer(
                 record.session_id,

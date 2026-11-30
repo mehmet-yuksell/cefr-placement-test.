@@ -326,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--length", type=int, default=TEST_LENGTH)
-    parser.add_argument("--mode", choices=("adaptive", "fixed"), default="adaptive")
+    parser.add_argument("--mode", choices=("adaptive", "linear", "fixed"), default="adaptive")
     parser.add_argument("--theta-sd", type=float, default=1.2)
     parser.add_argument("--retakes", type=int, default=200, help="examinees in the 3-attempt study (0 = skip)")
     parser.add_argument("--bank-dir", type=Path, default=DEFAULT_BANK_DIR)

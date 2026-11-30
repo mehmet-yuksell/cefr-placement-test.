@@ -16,7 +16,7 @@ CefrLevel = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
 ItemType = Literal["cloze", "error_id", "reading", "lexical_pragmatic", "listening"]
 Domain = Literal["grammar", "vocabulary", "reading", "listening"]
 ItemStatus = Literal["provisional", "calibrated", "retired"]
-SessionMode = Literal["adaptive", "fixed"]
+SessionMode = Literal["adaptive", "linear", "fixed"]
 SessionStatus = Literal["in_progress", "completed", "abandoned", "timeout"]
 
 # Stored as the chosen option when the test-taker answers "I'm not sure";

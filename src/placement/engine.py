@@ -10,7 +10,10 @@ Every position has a target difficulty:
 * refinement stage: halfway between theta2 and the nearest cut score, minus
   the same offset, so the last items sharpen the decision at that boundary.
 
-The fixed form uses targets spread evenly over A1-C2 and never adapts.
+The linear form uses targets spread evenly over A1-C2, easiest first, and never adapts: all of its items are
+selected when the test starts, so every question can be opened at any time. Each session draws its own form
+(randomesque, as in the adaptive mode). The fixed form is the same linear layout with no randomness, so every
+first-time taker gets the same form (debugging and comparison only).
 
 For each new position the engine first chooses a slot kind (type/domain): the
 kind furthest behind its proportional quota, ties broken at random. It then
@@ -55,6 +58,7 @@ from placement.config import (
 from placement.models import Item
 from placement.scoring import ScoredResponse, eap, early_stop_reached
 
+MODES = ("adaptive", "linear", "fixed")
 READING_KIND = "reading/reading"
 LISTENING_KIND = "listening/listening"
 MIN_PASSAGE_SIZE = 2
@@ -152,7 +156,8 @@ def new_test(
     Args:
         bank: The validated item bank (used only to check it is non-empty).
         seed: Seed for every random choice in this test.
-        mode: ``"adaptive"`` (multistage) or ``"fixed"`` (non-adaptive form).
+        mode: ``"adaptive"`` (multistage), ``"linear"`` (a random non-adaptive form) or ``"fixed"``
+            (the same non-adaptive form for everyone).
         length: Number of items; stages and quotas scale with it.
         seen: Item id -> attempt number for the user's earlier attempts.
         early_stop: Enable the optional posterior-probability stopping rule.
@@ -160,12 +165,12 @@ def new_test(
         listening: Give listening a content quota (PLACEMENT_LISTENING_ENABLED). Without it, listening
             units are never selected, so a bank with listening items behaves exactly like one without.
     """
-    if mode not in ("adaptive", "fixed"):
+    if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}")
     if length < 1 or len(bank) == 0:
         raise ValueError("a test needs a positive length and a non-empty bank")
     sizes = stage_lengths(length)
-    if mode == "fixed":
+    if mode in ("fixed", "linear"):
         targets: list[float | None] = [ANCHOR_B[lvl] for lvl in fixed_form_levels(length)]
     else:
         targets = [ANCHOR_B[lvl] for lvl in routing_levels(sizes[0], routing_weights)]
@@ -248,16 +253,19 @@ def record_answer(state: TestState, bank: ItemBank, item_id: str, correct: bool)
         )
 
 
-def fill_stage(state: TestState, bank: ItemBank) -> None:
-    """Select every unit of the open stage (the one holding the first unrecorded position) at once.
+def fill_open(state: TestState, bank: ItemBank) -> None:
+    """Select every item that can be selected now: the open stage in adaptive mode, the whole form otherwise.
 
     Selection inside a stage depends only on the stage's targets, the content quotas, the seed and the items
     already selected, never on answers, so this picks exactly the items that answering one by one would have
-    shown. It lets the whole stage be answered in any order. If the bank runs out the stage stays shorter.
+    shown; a non-adaptive form has every target set from the start. The selected items can then be answered in any
+    order. If the bank runs out, fewer items are selected.
     """
     if state.finished:
         return
-    end = next(end for end in state.stage_ends if len(state.answers) < end)
+    end = (
+        next(end for end in state.stage_ends if len(state.answers) < end) if state.mode == "adaptive" else state.length
+    )
     while len(state.selected) < end:
         unit = _select_unit(state, bank)
         if unit is None:
@@ -266,7 +274,7 @@ def fill_stage(state: TestState, bank: ItemBank) -> None:
 
 
 def stage_closed(state: TestState, answered: set[int]) -> bool:
-    """Whether every selected position of the open stage has an answer (so the stage can route the test)."""
+    """Whether every selected, unrecorded position has an answer (so the open stage can route the test)."""
     pending = range(len(state.answers), len(state.selected))
     return len(pending) > 0 and all(pos in answered for pos in pending)
 
@@ -291,7 +299,7 @@ def replay_stages(
     """
     state = new_test(bank, seed=seed, mode=mode, length=length, seen=seen, early_stop=False, listening=listening)
     while not state.finished:
-        fill_stage(state, bank)
+        fill_open(state, bank)
         if len(state.selected) == len(state.answers):
             state.finished = True  # bank exhausted: nothing left to select
             break

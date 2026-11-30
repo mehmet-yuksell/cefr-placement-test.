@@ -15,7 +15,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "app_subtitle": "CEFR uyumlu tahmin · yaklaşık 15 dakika · {length} soru",
         "intro": (
             "Bu test dilbilgisi, kelime bilgisi ve okuma becerinizi ölçer ve CEFR seviyenizi (A1–C2) "
-            "tahmin eder. Sorular verdiğiniz yanıtlara göre zorlaşır veya kolaylaşır. Süre sınırı yoktur; "
+            "tahmin eder. Sorular A1'den C2'ye doğru zorlaşır ve istediğiniz soruya istediğiniz zaman "
+            "geçebilirsiniz. Süre sınırı yoktur; "
             "bilmediğiniz soruda en makul seçeneği işaretleyin."
         ),
         "start_disclaimer": (
@@ -92,8 +93,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "subskill_row": "{name}: {level} bandı · %{pct:.0f} doğru ({n} soru)",
         "subskill_suppressed": "{name}: yeterli soru yok ({n} soru; en az {min} gerekir)",
         "subskill_note": (
-            "Alt beceri bantları daha az soruya dayanır ve gösterge niteliğindedir. Sorular seviyenize göre "
-            "zorlaştığı için doğru yüzdesi kişiler arasında karşılaştırılamaz."
+            "Alt beceri bantları daha az soruya dayanır ve gösterge niteliğindedir. Herkes farklı sorular "
+            "gördüğü için doğru yüzdesi kişiler arasında karşılaştırılamaz."
         ),
         "strengths_title": "Güçlü yönler",
         "focus_title": "Odaklanılacak alanlar",
@@ -138,7 +139,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "app_subtitle": "CEFR-aligned estimate · about 15 minutes · {length} questions",
         "intro": (
             "This test measures your grammar, vocabulary and reading and estimates your CEFR level (A1–C2). "
-            "Questions get harder or easier depending on your answers. There is no time limit; if you are not "
+            "Questions get harder from A1 to C2, and you can go to any question at any time. There is no time "
+            "limit; if you are not "
             "sure, choose the most likely option."
         ),
         "start_disclaimer": (
@@ -214,8 +216,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "subskill_row": "{name}: {level} band · {pct:.0f}% correct ({n} questions)",
         "subskill_suppressed": "{name}: not enough items ({n} questions; at least {min} needed)",
         "subskill_note": (
-            "Sub-skill bands rest on fewer questions and are indicative only. Because questions adapt to your level, "
-            "% correct cannot be compared between people."
+            "Sub-skill bands rest on fewer questions and are indicative only. Because everyone gets different "
+            "questions, % correct cannot be compared between people."
         ),
         "strengths_title": "Strengths",
         "focus_title": "Focus areas",
@@ -429,7 +431,8 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "hero_badge": "Ücretsiz · Kayıt gerekmez · Reklamsız",
         "hero_title": "İngilizce seviyenizi <em>15 dakikada</em> öğrenin",
         "hero_sub": (
-            "Sorular yanıtlarınıza göre uyarlanır. Sonunda yalnızca bir harf değil; seviyenizi, ne kadar emin "
+            "Sorular A1'den C2'ye uzanır; istediğiniz soruya istediğiniz zaman geçebilirsiniz. Sonunda yalnızca bir "
+            "harf değil; seviyenizi, ne kadar emin "
             "olduğumuzu, güçlü ve zayıf becerilerinizi ve size özel bir çalışma planını görürsünüz."
         ),
         "cta_title": "Teste başlayın",
@@ -438,7 +441,7 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
             "kaldığınız yerden devam edebilir, testi tekrar çözdüğünüzde farklı sorular görürsünüz."
         ),
         "stat_questions": "{n} soru",
-        "stat_questions_label": "uyarlamalı",
+        "stat_questions_label": "serbest gezinme",
         "stat_minutes": "~15 dk",
         "stat_minutes_label": "süre sınırı yok",
         "stat_levels": "A1–C2",
@@ -446,13 +449,13 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "stat_skills": "3 beceri",
         "stat_skills_label": "dilbilgisi · kelime · okuma",
         "how_title": "Nasıl çalışır?",
-        "how_sub": "Herkese aynı soruları sormak yerine, test sizi tanıdıkça kendini ayarlar.",
-        "step1_title": "Isınma",
-        "step1_text": "İlk 10 soru farklı seviyelerden gelir ve kabaca nerede olduğunuzu belirler.",
-        "step2_title": "Uyarlama",
-        "step2_text": "Sonraki 10 soru tam sizin seviyenize göre seçilir; çok kolay ya da imkânsız sorularla zaman kaybetmezsiniz.",
-        "step3_title": "İnce ayar",
-        "step3_text": "Son 8 soru, iki seviye arasındaki sınırı netleştirmek için seçilir.",
+        "how_sub": "Her seviyeden sorulardan oluşan, size özel hazırlanmış tek bir test.",
+        "step1_title": "Kolaydan zora",
+        "step1_text": "28 soru A1'den C2'ye doğru zorlaşır; her testte sorular yeniden seçilir.",
+        "step2_title": "Serbest gezinme",
+        "step2_text": "İstediğiniz soruya istediğiniz zaman geçin; atlayın, sonra dönün, cevabınızı değiştirin.",
+        "step3_title": "Bitirme",
+        "step3_text": "Bütün soruları cevaplayınca testi bitirirsiniz; o ana kadar her cevap değiştirilebilir.",
         "step4_title": "Sonuç ve plan",
         "step4_text": "Seviyeniz, olasılıklar, alt beceriler ve haftalık süresi belli somut adımlar.",
         "features_title": "Neden bu test?",
@@ -521,8 +524,9 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "timer_label": "Süre",
         "no_back_note": (
             "Sorular arasında istediğiniz gibi gezinebilir, soru atlayabilir ve cevaplarınızı test bitene kadar "
-            "değiştirebilirsiniz. Bir bölümün bütün soruları cevaplanınca sonraki bölüm açılır."
+            "değiştirebilirsiniz."
         ),
+        "adaptive_note": ("Bir bölümün bütün soruları cevaplanınca sonraki bölüm açılır."),
         "result_eyebrow": "Tahmini CEFR seviyeniz",
         "result_correct": "{c} / {n} doğru",
         "result_time": "{minutes} dk {seconds} sn",
@@ -541,7 +545,8 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "hero_badge": "Free · No sign-up · No ads",
         "hero_title": "Find your English level <em>in 15 minutes</em>",
         "hero_sub": (
-            "Questions adapt to your answers. At the end you get more than a letter: your level, how sure we are, "
+            "Questions span A1 to C2 and you can go to any of them at any time. At the end you get more than a "
+            "letter: your level, how sure we are, "
             "your strong and weak skills, and a study plan made for you."
         ),
         "cta_title": "Start the test",
@@ -550,7 +555,7 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
             "where you left off and see different questions when you retake the test."
         ),
         "stat_questions": "{n} questions",
-        "stat_questions_label": "adaptive",
+        "stat_questions_label": "move freely",
         "stat_minutes": "~15 min",
         "stat_minutes_label": "no time limit",
         "stat_levels": "A1–C2",
@@ -558,13 +563,13 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "stat_skills": "3 skills",
         "stat_skills_label": "grammar · vocabulary · reading",
         "how_title": "How it works",
-        "how_sub": "Instead of giving everyone the same questions, the test adjusts as it gets to know you.",
-        "step1_title": "Warm-up",
-        "step1_text": "The first 10 questions come from different levels and find roughly where you are.",
-        "step2_title": "Adapt",
-        "step2_text": "The next 10 are chosen for your level, so no time is wasted on questions that are far too easy or too hard.",
-        "step3_title": "Fine-tune",
-        "step3_text": "The last 8 questions sharpen the boundary between two levels.",
+        "how_sub": "One test, put together for you, with questions from every level.",
+        "step1_title": "Easy to hard",
+        "step1_text": "28 questions get harder from A1 to C2; every test draws its questions anew.",
+        "step2_title": "Move freely",
+        "step2_text": "Go to any question at any time; skip it, come back, change your answer.",
+        "step3_title": "Finish",
+        "step3_text": "When every question is answered you finish the test; until then any answer can be changed.",
         "step4_title": "Result and plan",
         "step4_text": "Your level, the probabilities, sub-skills and concrete steps with weekly times.",
         "features_title": "Why this test?",
@@ -630,9 +635,9 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         ),
         "timer_label": "Time",
         "no_back_note": (
-            "Move between questions freely, skip any of them and change answers until you finish the test. The next "
-            "part opens when every question of this part is answered."
+            "Move between questions freely, skip any of them and change answers until you finish the test."
         ),
+        "adaptive_note": ("The next part opens when every question of this part is answered."),
         "result_eyebrow": "Your estimated CEFR level",
         "result_correct": "{c} / {n} correct",
         "result_time": "{minutes} min {seconds} s",
@@ -773,19 +778,18 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
             ),
         ),
         (
-            "Önceki sorulara dönebilir miyim?",
+            "Sorular arasında serbestçe gezinebilir miyim?",
             (
-                "Evet, istediğiniz zaman. Test üç bölümden oluşur (10 / 10 / 8 soru). Bir bölümün sorularını "
-                "istediğiniz sırayla cevaplayabilir, atlayıp sonra dönebilirsiniz. Bölümün bütün soruları "
-                "cevaplanınca seviyeniz yeniden tahmin edilir ve sonraki bölüm buna göre seçilir. Önceki cevaplarınızı "
-                "test bitene kadar değiştirebilirsiniz; puan son cevaplarınızdan hesaplanır."
+                "Evet. 28 sorunun hepsi baştan açıktır: istediğiniz soruya istediğiniz zaman geçebilir, soru atlayıp "
+                "sonra dönebilir ve cevaplarınızı test bitene kadar değiştirebilirsiniz. Puan son cevaplarınızdan "
+                "hesaplanır. Bütün soruları cevaplayınca «Testi bitir» ile sonucu görürsünüz."
             ),
         ),
         (
             "Sonuç ne kadar güvenilir?",
             (
-                "Bu bir tahmindir. Simülasyonlarda sonuç vakaların yaklaşık %99'unda doğru seviyede ya da bir komşu "
-                "seviyede çıkıyor; tam isabet yaklaşık %60. Bu yüzden olasılıkları ve sınırda olup olmadığınızı açıkça "
+                "Bu bir tahmindir. Simülasyonlarda sonuç vakaların yaklaşık %98'inde doğru seviyede ya da bir komşu "
+                "seviyede çıkıyor; tam isabet yaklaşık %58. Bu yüzden olasılıkları ve sınırda olup olmadığınızı açıkça "
                 "gösteriyoruz. Soru parametreleri henüz gerçek yanıtlarla kalibre edilmedi."
             ),
         ),
@@ -835,19 +839,18 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
             ),
         ),
         (
-            "Can I go back to earlier questions?",
+            "Can I move between questions freely?",
             (
-                "Yes, at any time. The test has three parts (10 / 10 / 8 questions). You can answer a part's "
-                "questions in any order and skip and come back. When every question of a part is answered, your level "
-                "is re-estimated and the next part is chosen from it. You can change earlier answers until you finish; "
-                "the score uses your final answers."
+                "Yes. All 28 questions are open from the start: go to any question at any time, skip one and come "
+                "back, and change answers until you finish the test. The score uses your final answers. When every "
+                "question is answered, “Finish the test” shows the result."
             ),
         ),
         (
             "How reliable is the result?",
             (
-                "It is an estimate. In simulations the result is the right level or a neighbouring one in about 99% of "
-                "cases, and exactly right in about 60%. That is why we show the probabilities and tell you when you are "
+                "It is an estimate. In simulations the result is the right level or a neighbouring one in about 98% of "
+                "cases, and exactly right in about 58%. That is why we show the probabilities and tell you when you are "
                 "on a boundary. The question parameters have not yet been calibrated with real answers."
             ),
         ),

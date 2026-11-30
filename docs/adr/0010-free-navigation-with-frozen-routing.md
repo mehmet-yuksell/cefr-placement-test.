@@ -1,6 +1,6 @@
 # 0010. Free navigation: no locked parts, routing frozen when a part ends
 
-- Status: Accepted
+- Status: Accepted; since ADR 0011 it applies to the adaptive form, which is no longer the default
 - Date: 2026-11-30
 - Supersedes: the navigation rules of ADR 0003 (stage confirmation, locked parts) and ADR 0005 (locked boxes)
 - Refines: ADR 0001 (stateless replay)

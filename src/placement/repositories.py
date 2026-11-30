@@ -152,12 +152,13 @@ class AbstractSessionRepository(ABC):
 
     @abstractmethod
     def add_answer(
-        self, session_id: str, expected_version: int, answer: AnswerRecord, *, closes_stage: bool = False
+        self, session_id: str, expected_version: int, answer: AnswerRecord, *, routes_from: int | None = None
     ) -> SessionRecord:
         """Store a new answer at ``answer.position`` and count the item's exposure.
 
-        ``closes_stage``: this answer completes its part, so in the same transaction every answer of that part
-        records its current correctness as ``routed_correct``.
+        ``routes_from``: this answer completes the open block (an adaptive part, or a whole linear form), which
+        starts at that position; in the same transaction every answer from there on records its current
+        correctness as ``routed_correct``.
         """
 
     @abstractmethod

@@ -23,7 +23,7 @@ from placement.services.presentation import UNSURE_OPTION_ID
 from placement.services.share_service import VerifiedResult
 
 Lang = Literal["tr", "en"]
-Mode = Literal["adaptive", "fixed"]
+Mode = Literal["adaptive", "linear", "fixed"]
 Status = Literal["in_progress", "completed", "abandoned", "timeout"]
 
 
@@ -53,7 +53,9 @@ class StartRequest(StrictModel):
         max_length=4096,
         description="Optional Google Sign-In ID token. When present it identifies the user and device_id is ignored.",
     )
-    mode: Mode = "adaptive"
+    mode: Mode | None = Field(
+        default=None, description="Test form; null uses the server's PLACEMENT_TEST_MODE (fixed needs permission)."
+    )
     resume: bool = False
     force_new: bool = False
     resume_token: str | None = Field(default=None, max_length=4096)

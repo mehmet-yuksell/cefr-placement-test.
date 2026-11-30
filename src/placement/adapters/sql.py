@@ -398,7 +398,7 @@ class SqlSessionRepository(AbstractSessionRepository):
         return [_to_answer(r) for r in rows]
 
     def add_answer(
-        self, session_id: str, expected_version: int, answer: AnswerRecord, *, closes_stage: bool = False
+        self, session_id: str, expected_version: int, answer: AnswerRecord, *, routes_from: int | None = None
     ) -> SessionRecord:
         try:
             with self._write() as conn:
@@ -424,10 +424,10 @@ class SqlSessionRepository(AbstractSessionRepository):
                     )
                 )
                 self._count_exposure(conn, answer.item_id)
-                if closes_stage:
+                if routes_from is not None:
                     conn.execute(
                         update(responses)
-                        .where(responses.c.session_id == session_id, responses.c.stage == answer.stage)
+                        .where(responses.c.session_id == session_id, responses.c.position >= routes_from)
                         .values(routed_correct=responses.c.is_correct)
                     )
                 return self._fetch(conn, session_id)
