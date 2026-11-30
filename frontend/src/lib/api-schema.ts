@@ -293,6 +293,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/results/{session_id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a revocable link to this result (needs consent) */
+        post: operations["create_share_api_results__session_id__share_post"];
+        /** Revoke every link to this result */
+        delete: operations["revoke_share_api_results__session_id__share_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/verify/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public summary of a shared result */
+        get: operations["verify_api_verify__share_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -439,6 +474,28 @@ export interface components {
             /** Low Effort */
             low_effort: boolean;
         };
+        /** ErrorCardOut */
+        ErrorCardOut: {
+            /** Tag */
+            tag: string;
+            /** Label */
+            label: string;
+            /** N Items */
+            n_items: number;
+            /** N Correct */
+            n_correct: number;
+            /** Expected Correct */
+            expected_correct: number;
+            /**
+             * Residual
+             * @description (observed - expected) correct answers per item; negative = below ability.
+             */
+            residual: number;
+            /** Advice */
+            advice: string;
+            /** Mistakes */
+            mistakes: components["schemas"]["MistakeOut"][];
+        };
         /** ExposureOut */
         ExposureOut: {
             /** Item Id */
@@ -507,6 +564,26 @@ export interface components {
             chosen: string;
             /** Correct */
             correct: string;
+            /** Explanation */
+            explanation: string;
+        };
+        /** MistakeOut */
+        MistakeOut: {
+            /** Item Id */
+            item_id: string;
+            /** Passage Title */
+            passage_title: string | null;
+            /** Question */
+            question: string;
+            /** Chosen */
+            chosen: string;
+            /** Correct */
+            correct: string;
+            /**
+             * Rationale
+             * @description Why the chosen distractor is wrong (none for 'I'm not sure').
+             */
+            rationale: string | null;
             /** Explanation */
             explanation: string;
         };
@@ -637,6 +714,9 @@ export interface components {
             result: components["schemas"]["ResultOut"] | null;
             card: components["schemas"]["CardOut"] | null;
             effort: components["schemas"]["EffortOut"] | null;
+            /** Errors */
+            errors: components["schemas"]["ErrorCardOut"][];
+            share: components["schemas"]["ShareOut"] | null;
         };
         /**
          * ScaleOut
@@ -713,6 +793,26 @@ export interface components {
              */
             stage_completed?: number | null;
         };
+        /** ShareOut */
+        ShareOut: {
+            /** Share Id */
+            share_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Verify Path */
+            verify_path: string;
+        };
+        /** ShareRequest */
+        ShareRequest: {
+            /**
+             * Consent
+             * @description Must be true: the test-taker agrees to publish the result summary.
+             */
+            consent: boolean;
+        };
         /** StartRequest */
         StartRequest: {
             /** Email */
@@ -781,6 +881,41 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VerifyDomainOut */
+        VerifyDomainOut: {
+            /** Domain */
+            domain: string;
+            /** Label */
+            label: string;
+            /**
+             * Level
+             * @description None when too few items back the domain band.
+             */
+            level: string | null;
+        };
+        /**
+         * VerifyOut
+         * @description Everything a shared result reveals (no user hash, answers, IP or session id).
+         */
+        VerifyOut: {
+            /** Level */
+            level: string;
+            /** Level Group */
+            level_group: string;
+            /** Scaled Score */
+            scaled_score: number;
+            /** Domains */
+            domains: components["schemas"]["VerifyDomainOut"][];
+            /**
+             * Completed On
+             * Format: date
+             */
+            completed_on: string;
+            /** Test Version */
+            test_version: string;
+            /** Notice */
+            notice: string;
         };
     };
     responses: never;
@@ -1325,6 +1460,118 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    create_share_api_results__session_id__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description No consent, or the test has no completed result (code not-shareable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_api_results__session_id__share_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_verify__share_id__get: {
+        parameters: {
+            query?: {
+                /** @description Language of labels */
+                lang?: "tr" | "en";
+            };
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyOut"];
+                };
+            };
+            /** @description Forged, unknown or revoked share id (code share-not-found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

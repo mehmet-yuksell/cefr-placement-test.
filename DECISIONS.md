@@ -318,3 +318,26 @@ lock, or needing an external network service, paid API or new outside service, s
 - **Samples:** `data/audio/samples/tone-a.wav` (2 s) and `tone-b.wav` (3 s), sine tones written by
   `tools/make_sample_audio.py`, public domain, no speech. No TTS, no downloaded audio, no listening items in the
   shipped bank; tests use a synthetic bank (`tests/listening_bank.py`).
+
+## Phase 4: result API (error analysis and sharing)
+
+- **Top-3 errors** (`report.top_error_cards`, `errors` in `GET /api/test/result/{id}`): the skill tags with the most
+  negative `TagScore.residual` (observed minus model-expected correct answers per item), only tags backed by at least
+  `TAG_MIN_ITEMS` (2) items: the same rule as the card's focus areas, so the two always agree. Raw wrong counts were
+  rejected: they mostly measure how hard the adaptive test made the items, not a weakness. Each card lists the wrong
+  answers in that tag with the `distractor_rationale` of the option actually chosen ("I'm not sure" has none) and the
+  tag's study advice. Fewer than three cards when fewer tags qualify.
+- **Shares.** `POST /api/results/{session_id}/share` with `{"consent": true}` (409 `not-shareable` without consent or
+  without a completed, scored test; partial results of abandoned tests are not shareable), `DELETE` revokes. One active
+  share per result; sharing again returns it. The public id is 16 random bytes + a 12-byte HMAC-SHA256 tag (key derived
+  from `PLACEMENT_SECRET_KEY` for the purpose "shares"), base64url, 38 characters: the session id never appears in a
+  URL, ids cannot be guessed, and forged, truncated or foreign ids are rejected by the signature check before any
+  database lookup (a test asserts zero lookups). Revocation is a `revoked_at` column (migration 0005); revoked and
+  unknown ids give the same 404 `share-not-found`.
+- `GET /api/verify/{share_id}` returns exactly: level, level group, scaled score, domain bands (level or null),
+  completion date, test version (`<package version>+bank.<8-char hash of item ids and versions>`) and the notice
+  "Estimated, CEFR-aligned result — not an official certificate; identity has not been verified" (TR/EN). No user
+  hash, answers, IP or session id. Responses are `no-store` so a revoked share stops working at once (a 60-second
+  public cache was considered and rejected for that reason).
+- Alternative rejected: a signed, self-contained token carrying the result (no table). It could not be revoked
+  without a blocklist, and it would put the result in the URL.

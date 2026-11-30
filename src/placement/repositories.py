@@ -92,6 +92,20 @@ class NewSession:
 
 
 @dataclass(frozen=True)
+class ShareRecord:
+    """A public, revocable link to a completed result (``share_id`` is opaque and signed)."""
+
+    share_id: str
+    session_id: str
+    created_at: datetime
+    revoked_at: datetime | None
+
+    @property
+    def active(self) -> bool:
+        return self.revoked_at is None
+
+
+@dataclass(frozen=True)
 class ExportedAnswer:
     """An answer together with its session id (calibration export)."""
 
@@ -191,6 +205,22 @@ class AbstractSessionRepository(ABC):
     @abstractmethod
     def iter_answers(self) -> Iterator[ExportedAnswer]:
         """Every stored answer, ordered by session and position (streamed)."""
+
+    @abstractmethod
+    def create_share(self, share_id: str, session_id: str, *, at: datetime) -> ShareRecord:
+        """Store a new share of a session."""
+
+    @abstractmethod
+    def get_share(self, share_id: str) -> ShareRecord | None:
+        """The share, active or revoked, or None."""
+
+    @abstractmethod
+    def active_share(self, session_id: str) -> ShareRecord | None:
+        """The newest unrevoked share of a session, if any."""
+
+    @abstractmethod
+    def revoke_shares(self, session_id: str, *, at: datetime) -> int:
+        """Revoke every active share of a session; return how many."""
 
 
 class AbstractItemRepository(ABC):

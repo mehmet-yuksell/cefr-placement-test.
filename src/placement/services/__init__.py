@@ -11,6 +11,7 @@ from placement.services.ports import (
     TokenClaims,
     TokenCodec,
 )
+from placement.services.share_service import ShareService
 from placement.services.test_service import (
     QuestionView,
     ResultBundle,
@@ -29,6 +30,7 @@ __all__ = [
     "ResultBundle",
     "SeedPolicy",
     "SessionSnapshot",
+    "ShareService",
     "StartOutcome",
     "SystemClock",
     "Telemetry",

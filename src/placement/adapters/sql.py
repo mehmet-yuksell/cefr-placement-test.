@@ -68,6 +68,7 @@ from placement.repositories import (
     ExportedAnswer,
     NewSession,
     SessionRecord,
+    ShareRecord,
 )
 
 BUSY_TIMEOUT_MS = 5000
@@ -162,6 +163,16 @@ item_exposure = Table(
     Column("count", Integer, nullable=False),
 )
 
+shares = Table(
+    "shares",
+    metadata,
+    Column("share_id", String(64), primary_key=True),
+    Column("session_id", String(64), ForeignKey("sessions.session_id"), nullable=False),
+    Column("created_at", UTCDateTime, nullable=False),
+    Column("revoked_at", UTCDateTime),
+    Index("shares_session", "session_id"),
+)
+
 
 def make_engine(url: str, *, echo: bool = False, pool_size: int = 5) -> Engine:
     """Create an engine with the per-dialect settings described in the module docstring."""
@@ -237,6 +248,16 @@ def _to_answer(row: Row[tuple[object, ...]]) -> AnswerRecord:
         first_response_time_s=cast("float | None", m["first_response_time_s"]),
         play_count=cast("int | None", m["play_count"]),
         answered_at=cast(datetime, m["answered_at"]),
+    )
+
+
+def _to_share(row: Row[tuple[object, ...]]) -> ShareRecord:
+    m = row._mapping
+    return ShareRecord(
+        share_id=str(m["share_id"]),
+        session_id=str(m["session_id"]),
+        created_at=cast(datetime, m["created_at"]),
+        revoked_at=cast("datetime | None", m["revoked_at"]),
     )
 
 
@@ -507,3 +528,32 @@ class SqlSessionRepository(AbstractSessionRepository):
             )
             for row in result:
                 yield ExportedAnswer(str(row._mapping["session_id"]), _to_answer(row))
+
+    def create_share(self, share_id: str, session_id: str, *, at: datetime) -> ShareRecord:
+        with self._write() as conn:
+            conn.execute(shares.insert().values(share_id=share_id, session_id=session_id, created_at=at))
+        return ShareRecord(share_id, session_id, at, None)
+
+    def get_share(self, share_id: str) -> ShareRecord | None:
+        with self._read() as conn:
+            row = conn.execute(select(shares).where(shares.c.share_id == share_id)).first()
+        return _to_share(row) if row is not None else None
+
+    def active_share(self, session_id: str) -> ShareRecord | None:
+        with self._read() as conn:
+            row = conn.execute(
+                select(shares)
+                .where(shares.c.session_id == session_id, shares.c.revoked_at.is_(None))
+                .order_by(shares.c.created_at.desc())
+                .limit(1)
+            ).first()
+        return _to_share(row) if row is not None else None
+
+    def revoke_shares(self, session_id: str, *, at: datetime) -> int:
+        with self._write() as conn:
+            result = conn.execute(
+                update(shares)
+                .where(shares.c.session_id == session_id, shares.c.revoked_at.is_(None))
+                .values(revoked_at=at)
+            )
+        return int(result.rowcount)

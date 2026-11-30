@@ -28,6 +28,7 @@ from placement.errors import (
     InvalidEmailError,
     InvalidStageTransitionError,
     NotFoundError,
+    NotShareableError,
     PermissionDeniedError,
     PlacementDomainError,
     PreconditionFailedError,
@@ -56,6 +57,7 @@ STATUS_BY_ERROR: tuple[tuple[type[PlacementDomainError], int], ...] = (
     (SessionClosedError, 409),
     (InvalidStageTransitionError, 409),
     (RateLimitedError, 429),
+    (NotShareableError, 409),
 )
 
 log = structlog.get_logger(__name__)

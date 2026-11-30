@@ -126,6 +126,20 @@ class SessionUnrecoverableError(PlacementDomainError):
     title = "The unfinished test can no longer be restored"
 
 
+class ShareNotFoundError(NotFoundError):
+    """A share id that is forged, unknown or revoked (all look the same from outside)."""
+
+    code = "share-not-found"
+    title = "Shared result not found"
+
+
+class NotShareableError(PlacementDomainError):
+    """The result cannot be shared (no consent, or no completed result)."""
+
+    code = "not-shareable"
+    title = "This result cannot be shared"
+
+
 class FeatureDisabledError(NotFoundError):
     """A feature that is switched off by configuration (reported as not found)."""
 

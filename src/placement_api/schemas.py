@@ -8,7 +8,7 @@ No response ever contains an answer key for an item that is still open.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,9 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from placement.config import CEFR_LEVELS, CUT_SCORES, SCALED_THETA_RANGE
 from placement.i18n import level_group, t
 from placement.models import Result
-from placement.report import ResultCard
+from placement.report import ErrorCard, ResultCard
+from placement.repositories import ShareRecord
 from placement.services import QuestionView, ResultBundle, SessionSnapshot
 from placement.services.presentation import UNSURE_OPTION_ID
+from placement.services.share_service import VerifiedResult
 
 Lang = Literal["tr", "en"]
 Mode = Literal["adaptive", "fixed"]
@@ -279,9 +281,11 @@ class ResultResponse(OutModel):
     result: ResultOut | None
     card: CardOut | None
     effort: EffortOut | None
+    errors: list[ErrorCardOut]
+    share: ShareOut | None
 
     @classmethod
-    def from_bundle(cls, b: ResultBundle, lang: Lang) -> ResultResponse:
+    def from_bundle(cls, b: ResultBundle, lang: Lang, share: ShareRecord | None = None) -> ResultResponse:
         return cls(
             session_id=b.record.session_id,
             status=b.record.status,
@@ -302,6 +306,8 @@ class ResultResponse(OutModel):
             )
             if b.effort
             else None,
+            errors=[ErrorCardOut.from_card(c) for c in b.errors],
+            share=ShareOut.from_record(share) if share is not None else None,
         )
 
 
@@ -429,3 +435,95 @@ class HealthResponse(OutModel):
 class ReadinessResponse(OutModel):
     status: Literal["ready", "not_ready"]
     checks: dict[str, str]
+
+
+# ---- error analysis and shares -----------------------------------------------------------------------------------
+
+
+class MistakeOut(OutModel):
+    item_id: str
+    passage_title: str | None
+    question: str
+    chosen: str
+    correct: str
+    rationale: str | None = Field(description="Why the chosen distractor is wrong (none for 'I'm not sure').")
+    explanation: str
+
+
+class ErrorCardOut(OutModel):
+    tag: str
+    label: str
+    n_items: int
+    n_correct: int
+    expected_correct: float
+    residual: float = Field(description="(observed - expected) correct answers per item; negative = below ability.")
+    advice: str
+    mistakes: list[MistakeOut]
+
+    @classmethod
+    def from_card(cls, c: ErrorCard) -> ErrorCardOut:
+        return cls(
+            tag=c.tag,
+            label=c.label,
+            n_items=c.n_items,
+            n_correct=c.n_correct,
+            expected_correct=c.expected_correct,
+            residual=c.residual,
+            advice=c.advice,
+            mistakes=[
+                MistakeOut(
+                    item_id=m.item_id,
+                    passage_title=m.passage_title,
+                    question=m.question,
+                    chosen=m.chosen,
+                    correct=m.correct,
+                    rationale=m.rationale,
+                    explanation=m.explanation,
+                )
+                for m in c.mistakes
+            ],
+        )
+
+
+class ShareRequest(StrictModel):
+    consent: bool = Field(description="Must be true: the test-taker agrees to publish the result summary.")
+
+
+class ShareOut(OutModel):
+    share_id: str
+    created_at: datetime
+    verify_path: str
+
+    @classmethod
+    def from_record(cls, share: ShareRecord) -> ShareOut:
+        return cls(share_id=share.share_id, created_at=share.created_at, verify_path=f"/verify/{share.share_id}")
+
+
+class VerifyDomainOut(OutModel):
+    domain: str
+    label: str
+    level: str | None = Field(description="None when too few items back the domain band.")
+
+
+class VerifyOut(OutModel):
+    """Everything a shared result reveals (no user hash, answers, IP or session id)."""
+
+    level: str
+    level_group: str
+    scaled_score: int
+    domains: list[VerifyDomainOut]
+    completed_on: date
+    test_version: str
+    notice: str
+
+    @classmethod
+    def from_result(cls, v: VerifiedResult) -> VerifyOut:
+        return cls(
+            level=v.level,
+            level_group=v.level_group,
+            scaled_score=v.scaled_score,
+            domains=[VerifyDomainOut(domain=d.domain, label=d.label, level=d.level) for d in v.domains],
+            completed_on=v.completed_on,
+            test_version=v.test_version,
+            notice=v.notice,
+        )

@@ -143,7 +143,7 @@ def _bundle(record: PathSessionDep, container: ContainerDep, lang: Lang) -> Resu
 
 @router.get("/result/{session_id}", response_model=ResultResponse, summary="Scored result and result card")
 def get_result(record: PathSessionDep, container: ContainerDep, lang: LangQuery = "tr") -> JSONResponse:
-    out = ResultResponse.from_bundle(_bundle(record, container, lang), lang)
+    out = ResultResponse.from_bundle(_bundle(record, container, lang), lang, container.shares.active(record))
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 

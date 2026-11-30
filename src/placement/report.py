@@ -199,3 +199,80 @@ def to_markdown(card: ResultCard) -> str:
     out += [f"> {notice}" for notice in card.notices]
     out += [f"### {t('disclaimer_title', lang)}", card.disclaimer, ""]
     return "\n".join(out)
+
+
+# ---- Error analysis: the three skill tags furthest below expectation ------------------------------------------
+
+
+@dataclass(frozen=True)
+class Mistake:
+    """One wrong answer in a focus tag, with why the chosen distractor is wrong (if it has a rationale)."""
+
+    item_id: str
+    passage_title: str | None
+    question: str
+    chosen: str
+    correct: str
+    rationale: str | None
+    explanation: str
+
+
+@dataclass(frozen=True)
+class ErrorCard:
+    """A skill tag where the learner scored below what their ability predicts."""
+
+    tag: str
+    label: str
+    n_items: int
+    n_correct: int
+    expected_correct: float
+    residual: float
+    advice: str
+    mistakes: tuple[Mistake, ...]
+
+
+def top_error_cards(
+    result: Result,
+    answers: Sequence[tuple[Item, str]],
+    *,
+    lang: str,
+    passage_titles: dict[str, str] | None = None,
+) -> list[ErrorCard]:
+    """Up to three error cards, ranked by ``TagScore.residual`` (observed minus expected correct, per item).
+
+    Raw wrong-answer counts are not used: a learner at B2 will miss more C1 items than A2 items, and that says
+    nothing about a weakness. Only tags backed by at least ``TAG_MIN_ITEMS`` items count (the same rule as the
+    card's focus areas), so there may be fewer than three cards. Each mistake carries the ``distractor_rationale``
+    of the option the learner actually chose; "I'm not sure" has none.
+    """
+    _, focus = strengths_and_focus(result.tag_scores)
+    titles = passage_titles or {}
+    cards = []
+    for score in focus:
+        mistakes = tuple(
+            Mistake(
+                item_id=item.id,
+                passage_title=titles.get(item.passage_id) if item.passage_id else None,
+                question=item.question,
+                chosen=t("unsure_label", lang) if chosen == UNSURE else chosen,
+                correct=item.correct_answer,
+                rationale=item.distractor_rationale.get(chosen),
+                explanation=item.explanation,
+            )
+            for item, chosen in answers
+            if item.skill_tested == score.tag and not item.is_correct(chosen)
+        )
+        if mistakes:
+            cards.append(
+                ErrorCard(
+                    tag=score.tag,
+                    label=tag_name(score.tag, lang),
+                    n_items=score.n_items,
+                    n_correct=score.n_correct,
+                    expected_correct=round(score.expected_correct, 2),
+                    residual=round(score.residual, 3),
+                    advice=tag_advice(score.tag, lang),
+                    mistakes=mistakes,
+                )
+            )
+    return cards

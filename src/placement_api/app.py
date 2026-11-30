@@ -24,7 +24,7 @@ from starlette.routing import Match
 from placement_api.container import Container, build_container
 from placement_api.logs import configure_logging
 from placement_api.problems import install_problem_handlers, problem
-from placement_api.routes import admin, ops, test
+from placement_api.routes import admin, ops, results, test
 from placement_api.settings import Settings
 
 MAX_BODY_BYTES = 64 * 1024
@@ -151,4 +151,5 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
     app.include_router(ops.router)
     app.include_router(test.router)
     app.include_router(admin.router)
+    app.include_router(results.router)
     return app

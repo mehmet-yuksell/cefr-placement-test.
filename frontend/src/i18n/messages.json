@@ -200,6 +200,7 @@
       "type_reading": "Okuma",
       "unsure_label": "Emin değilim",
       "unsure_note": "«Emin değilim» yanlış sayılır; tahmin etmek şans eseri doğru çıkabilir.",
+      "verify_notice": "Tahmini, CEFR ile hizalanmış sonuç — resmî sertifika değildir; kimlik doğrulaması yapılmamıştır.",
       "you_are_here": "Siz"
     },
     "levelGroups": {
@@ -454,6 +455,7 @@
       "type_reading": "Reading",
       "unsure_label": "I'm not sure",
       "unsure_note": "“I'm not sure” counts as wrong; a guess might be right by luck.",
+      "verify_notice": "Estimated, CEFR-aligned result — not an official certificate; identity has not been verified.",
       "you_are_here": "You"
     },
     "levelGroups": {

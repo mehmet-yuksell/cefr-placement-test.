@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.metadata import version as package_version
 
 from sqlalchemy import Engine
 
@@ -16,10 +17,12 @@ from placement.services import (
     AdminService,
     Clock,
     SeedPolicy,
+    ShareService,
     SystemClock,
     TestService,
     TestSettings,
 )
+from placement.services.share_service import bank_fingerprint
 from placement_api.metrics import PrometheusTelemetry
 from placement_api.ratelimit import RateLimiter, build_limiter
 from placement_api.settings import Settings
@@ -37,6 +40,7 @@ class Container:
     items: AbstractItemRepository
     tests: TestService
     admin: AdminService
+    shares: ShareService
     telemetry: PrometheusTelemetry
     limiter: RateLimiter
 
@@ -83,6 +87,13 @@ def build_container(
             audio_dir=settings.audio_dir,
         ),
     )
+    shares = ShareService(
+        sessions,
+        tests,
+        signing_key=derive_key(key, "shares"),
+        clock=clock or SystemClock(),
+        test_version=f"{package_version('placement')}+bank.{bank_fingerprint(items.bank)}",
+    )
     admin = AdminService(
         sessions,
         items,
@@ -97,6 +108,7 @@ def build_container(
         items,
         tests,
         admin,
+        shares,
         telemetry,
         build_limiter(
             limit=settings.rate_limit_per_minute,

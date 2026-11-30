@@ -741,6 +741,165 @@
           }
         ]
       }
+    },
+    "/api/results/{session_id}/share": {
+      "post": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Publish a revocable link to this result (needs consent)",
+        "operationId": "create_share_api_results__session_id__share_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No consent, or the test has no completed result (code not-shareable)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Revoke every link to this result",
+        "operationId": "revoke_share_api_results__session_id__share_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/verify/{share_id}": {
+      "get": {
+        "tags": [
+          "sharing"
+        ],
+        "summary": "Public summary of a shared result",
+        "operationId": "verify_api_verify__share_id__get",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Share Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of labels",
+              "default": "tr",
+              "title": "Lang"
+            },
+            "description": "Language of labels"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Forged, unknown or revoked share id (code share-not-found)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1159,6 +1318,58 @@
         "title": "EffortOut",
         "description": "Rapid-guess summary. ``low_effort`` is only ever true in the \"flag\" and \"exclude\" modes."
       },
+      "ErrorCardOut": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "n_items": {
+            "type": "integer",
+            "title": "N Items"
+          },
+          "n_correct": {
+            "type": "integer",
+            "title": "N Correct"
+          },
+          "expected_correct": {
+            "type": "number",
+            "title": "Expected Correct"
+          },
+          "residual": {
+            "type": "number",
+            "title": "Residual",
+            "description": "(observed - expected) correct answers per item; negative = below ability."
+          },
+          "advice": {
+            "type": "string",
+            "title": "Advice"
+          },
+          "mistakes": {
+            "items": {
+              "$ref": "#/components/schemas/MistakeOut"
+            },
+            "type": "array",
+            "title": "Mistakes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "label",
+          "n_items",
+          "n_correct",
+          "expected_correct",
+          "residual",
+          "advice",
+          "mistakes"
+        ],
+        "title": "ErrorCardOut"
+      },
       "ExposureOut": {
         "properties": {
           "item_id": {
@@ -1344,6 +1555,64 @@
           "explanation"
         ],
         "title": "MissedItemOut"
+      },
+      "MistakeOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "passage_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Title"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "chosen": {
+            "type": "string",
+            "title": "Chosen"
+          },
+          "correct": {
+            "type": "string",
+            "title": "Correct"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale",
+            "description": "Why the chosen distractor is wrong (none for 'I'm not sure')."
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "passage_title",
+          "question",
+          "chosen",
+          "correct",
+          "rationale",
+          "explanation"
+        ],
+        "title": "MistakeOut"
       },
       "OptionOut": {
         "properties": {
@@ -1704,6 +1973,23 @@
                 "type": "null"
               }
             ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorCardOut"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShareOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1717,7 +2003,9 @@
           "has_result",
           "result",
           "card",
-          "effort"
+          "effort",
+          "errors",
+          "share"
         ],
         "title": "ResultResponse"
       },
@@ -1904,6 +2192,45 @@
         ],
         "title": "SessionOut"
       },
+      "ShareOut": {
+        "properties": {
+          "share_id": {
+            "type": "string",
+            "title": "Share Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "verify_path": {
+            "type": "string",
+            "title": "Verify Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "share_id",
+          "created_at",
+          "verify_path"
+        ],
+        "title": "ShareOut"
+      },
+      "ShareRequest": {
+        "properties": {
+          "consent": {
+            "type": "boolean",
+            "title": "Consent",
+            "description": "Must be true: the test-taker agrees to publish the result summary."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "consent"
+        ],
+        "title": "ShareRequest"
+      },
       "StartRequest": {
         "properties": {
           "email": {
@@ -2060,6 +2387,85 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyDomainOut": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "None when too few items back the domain band."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "label",
+          "level"
+        ],
+        "title": "VerifyDomainOut"
+      },
+      "VerifyOut": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "level_group": {
+            "type": "string",
+            "title": "Level Group"
+          },
+          "scaled_score": {
+            "type": "integer",
+            "title": "Scaled Score"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/VerifyDomainOut"
+            },
+            "type": "array",
+            "title": "Domains"
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Completed On"
+          },
+          "test_version": {
+            "type": "string",
+            "title": "Test Version"
+          },
+          "notice": {
+            "type": "string",
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "level_group",
+          "scaled_score",
+          "domains",
+          "completed_on",
+          "test_version",
+          "notice"
+        ],
+        "title": "VerifyOut",
+        "description": "Everything a shared result reveals (no user hash, answers, IP or session id)."
       }
     },
     "securitySchemes": {

@@ -638,6 +638,9 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
             "Sonuç gerçek seviyenizi yansıtmıyor olabilir; acele etmeden yeniden çözmenizi öneririz."
         ),
         "low_effort_excluded": "Bu {n} hızlı yanıt, doğru ya da yanlış olmasına bakılmaksızın puanlamaya katılmadı.",
+        "verify_notice": (
+            "Tahmini, CEFR ile hizalanmış sonuç — resmî sertifika değildir; kimlik doğrulaması yapılmamıştır."
+        ),
     },
     "en": {
         "loading": "Loading…",
@@ -676,6 +679,7 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
             "The result may not reflect your real level; we suggest retaking the test without rushing."
         ),
         "low_effort_excluded": "These {n} rapid answers were left out of the score, whether right or wrong.",
+        "verify_notice": "Estimated, CEFR-aligned result — not an official certificate; identity has not been verified.",
     },
 }
 for _lang, _table in _APP_STRINGS.items():

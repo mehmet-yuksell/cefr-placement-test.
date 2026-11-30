@@ -44,7 +44,7 @@ from placement.errors import (
     StageConfirmationRequiredError,
 )
 from placement.models import Item, Result, SessionMode, SessionStatus
-from placement.report import ResultCard, build_card
+from placement.report import ErrorCard, ResultCard, build_card, top_error_cards
 from placement.repositories import (
     AbstractItemRepository,
     AbstractSessionRepository,
@@ -185,6 +185,7 @@ class ResultBundle:
     min_items: int = MIN_ITEMS_FOR_RESULT
     missed_item_ids: tuple[str, ...] = field(default_factory=tuple)
     effort: EffortSummary | None = None
+    errors: tuple[ErrorCard, ...] = ()
 
 
 class TestService:
@@ -485,8 +486,10 @@ class TestService:
         n_correct = sum(1 for item, chosen in pairs if item.is_correct(chosen))
         result, effort = self._score(snapshot, complete=record.status == "completed")
         card = None
+        errors: tuple[ErrorCard, ...] = ()
         if result is not None:
             titles = {p.id: p.title for p in self._items.bank.passages}
+            errors = tuple(top_error_cards(result, pairs, lang=lang, passage_titles=titles))
             card = build_card(
                 result,
                 pairs,
@@ -505,6 +508,7 @@ class TestService:
             time_spent_s=snapshot.time_spent_s,
             missed_item_ids=tuple(item.id for item, chosen in pairs if not item.is_correct(chosen)),
             effort=effort,
+            errors=errors,
         )
 
     def expire_idle_sessions(self) -> int:
