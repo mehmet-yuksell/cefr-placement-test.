@@ -13,9 +13,9 @@ from placement_api.app import create_app
 from placement_api.container import build_container
 from placement_api.logs import configure_logging
 from placement_api.settings import Settings
-from tests.support import FakeClock
+from tests.support import FakeClock, device_id
 
-EMAIL = "ali@example.com"
+USER = "ali"
 PROBLEM = "application/problem+json"
 
 
@@ -52,8 +52,8 @@ def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def start(api, email: str = EMAIL, **body) -> dict:
-    r = api.post("/api/test/start", json={"email": email, **body})
+def start(api, user: str = USER, **body) -> dict:
+    r = api.post("/api/test/start", json={"device_id": device_id(user), **body})
     assert r.status_code in (200, 201), r.text
     return r.json()
 
@@ -119,14 +119,18 @@ def test_request_id_and_security_headers(api):
 
 
 def test_errors_are_rfc7807_problems_without_echoing_input(api):
-    r = api.post("/api/test/start", json={"email": "not-an-email"})
+    r = api.post("/api/test/start", json={"device_id": "not a browser id"})
     assert r.status_code == 422 and r.headers["content-type"] == PROBLEM
     body = r.json()
-    assert body["code"] == "invalid-email" and body["type"] == "urn:placement:problem:invalid-email"
+    assert body["code"] == "validation-error" and body["type"] == "urn:placement:problem:validation-error"
     assert body["instance"] == "/api/test/start" and body["request_id"] == r.headers["X-Request-ID"]
-    r = api.post("/api/test/start", json={"email": "secret.person@example.com", "mode": "turbo", "x": 1})
+    secret = device_id("secret.person")
+    r = api.post("/api/test/start", json={"device_id": secret, "mode": "turbo", "x": 1})
     assert r.status_code == 422 and r.json()["code"] == "validation-error"
-    assert "secret.person" not in r.text
+    assert secret not in r.text
+    # The old email field is gone, and some identity is required.
+    assert api.post("/api/test/start", json={"email": "ali@example.com"}).status_code == 422
+    assert api.post("/api/test/start", json={}).status_code == 422
     assert api.get("/nope").json()["code"] == "not-found"
     huge = api.post(
         "/api/test/start", content=b"{" + b" " * 70_000 + b"}", headers={"Content-Type": "application/json"}
@@ -153,7 +157,7 @@ def test_unexpected_errors_become_opaque_500s(tmp_path, clock, monkeypatch):
     container = build_container(make_settings(tmp_path), clock=clock)
     monkeypatch.setattr(container.tests, "start", lambda *a, **k: 1 / 0)
     with TestClient(create_app(container=container), raise_server_exceptions=False) as client:
-        r = client.post("/api/test/start", json={"email": EMAIL})
+        r = client.post("/api/test/start", json={"device_id": device_id(USER)})
     assert r.status_code == 500 and r.json()["code"] == "internal-error"
     assert "ZeroDivision" not in r.text
 
@@ -322,15 +326,17 @@ def test_partial_result_after_ten_answers(api):
 def test_resume_flow_with_token_rotation_and_other_browsers(api):
     s = start(api)
     session = run_to(api, s["token"], s["session"], 4)
-    blocked = api.post("/api/test/start", json={"email": EMAIL, "resume_token": s["token"]})
+    blocked = api.post("/api/test/start", json={"device_id": device_id(USER), "resume_token": s["token"]})
     assert blocked.status_code == 409
     assert blocked.json()["code"] == "resumable-session-exists"
     assert (blocked.json()["answered"], blocked.json()["can_resume"]) == (4, True)
-    stranger = api.post("/api/test/start", json={"email": EMAIL})
+    stranger = api.post("/api/test/start", json={"device_id": device_id(USER)})
     assert stranger.json()["can_resume"] is False
-    forbidden = api.post("/api/test/start", json={"email": EMAIL, "resume": True})
+    forbidden = api.post("/api/test/start", json={"device_id": device_id(USER), "resume": True})
     assert forbidden.status_code == 403
-    resumed = api.post("/api/test/start", json={"email": EMAIL, "resume": True, "resume_token": s["token"]})
+    resumed = api.post(
+        "/api/test/start", json={"device_id": device_id(USER), "resume": True, "resume_token": s["token"]}
+    )
     assert resumed.status_code == 200 and resumed.json()["resumed"] is True
     body = resumed.json()
     assert body["session"]["session_id"] == session["session_id"] and body["session"]["answered"] == 4
@@ -338,7 +344,7 @@ def test_resume_flow_with_token_rotation_and_other_browsers(api):
     sid = session["session_id"]
     assert api.get(f"/api/test/session/{sid}", headers=auth(s["token"])).status_code == 401
     assert api.get(f"/api/test/session/{sid}", headers=auth(body["token"])).status_code == 200
-    fresh = api.post("/api/test/start", json={"email": EMAIL, "force_new": True})
+    fresh = api.post("/api/test/start", json={"device_id": device_id(USER), "force_new": True})
     assert fresh.status_code == 201 and fresh.json()["session"]["attempt_no"] == 2
 
 
@@ -361,11 +367,11 @@ def test_idle_session_expires_with_410(api, clock):
 
 
 def test_fixed_mode_is_hidden_unless_allowed(api, tmp_path, clock):
-    r = api.post("/api/test/start", json={"email": EMAIL, "mode": "fixed"})
+    r = api.post("/api/test/start", json={"device_id": device_id(USER), "mode": "fixed"})
     assert r.status_code == 404 and r.json()["code"] == "feature-disabled"
     container = build_container(make_settings(tmp_path / "f", allow_fixed_mode=True), clock=clock)
     with TestClient(create_app(container=container)) as client:
-        assert client.post("/api/test/start", json={"email": EMAIL, "mode": "fixed"}).status_code == 201
+        assert client.post("/api/test/start", json={"device_id": device_id(USER), "mode": "fixed"}).status_code == 201
 
 
 def test_client_ip_reads_forwarded_for_from_the_trusted_end(tmp_path, clock):
@@ -374,7 +380,9 @@ def test_client_ip_reads_forwarded_for_from_the_trusted_end(tmp_path, clock):
 
         def start_from(header: str) -> int:
             return client.post(
-                "/api/test/start", json={"email": "u@x.io", "force_new": True}, headers={"X-Forwarded-For": header}
+                "/api/test/start",
+                json={"device_id": device_id("u@x.io"), "force_new": True},
+                headers={"X-Forwarded-For": header},
             ).status_code
 
         assert start_from("1.1.1.1, 10.0.0.1") == 201
@@ -386,9 +394,11 @@ def test_client_ip_reads_forwarded_for_from_the_trusted_end(tmp_path, clock):
 def test_start_is_rate_limited_per_client(tmp_path, clock):
     container = build_container(make_settings(tmp_path, rate_limit_per_minute=3), clock=clock)
     with TestClient(create_app(container=container)) as client:
-        codes = [client.post("/api/test/start", json={"email": f"u{i}@x.io"}).status_code for i in range(4)]
+        codes = [
+            client.post("/api/test/start", json={"device_id": device_id(f"u{i}@x.io")}).status_code for i in range(4)
+        ]
         assert codes == [201, 201, 201, 429]
-        last = client.post("/api/test/start", json={"email": "z@x.io"})
+        last = client.post("/api/test/start", json={"device_id": device_id("z@x.io")})
     assert last.json()["code"] == "rate-limited" and int(last.headers["Retry-After"]) >= 1
 
 
@@ -403,9 +413,9 @@ def test_admin_is_absent_without_a_password(tmp_path, clock):
         assert client.get("/api/meta").json()["admin_enabled"] is False
 
 
-def test_admin_login_listing_exposure_and_exports_contain_no_email(api):
+def test_admin_login_listing_exposure_and_exports_contain_no_identifier(api):
     assert api.post("/api/admin/login", json={"password": "wrong"}).status_code == 401
-    s = start(api, "Ayse.Yilmaz@Example.com")
+    s = start(api, "ayse")
     run_to(api, s["token"], s["session"], 3)
     token = api.post("/api/admin/login", json={"password": "s3cret"}).json()["token"]
     listing = api.get("/api/admin/sessions?limit=10", headers=auth(token)).json()
@@ -417,7 +427,7 @@ def test_admin_login_listing_exposure_and_exports_contain_no_email(api):
     assert sessions_csv.headers["content-type"].startswith("text/csv")
     assert len(responses_csv.text.strip().splitlines()) == 4
     for text in (json.dumps(listing), sessions_csv.text, responses_csv.text):
-        assert "ayse" not in text.lower() and "example.com" not in text.lower()
+        assert device_id("ayse") not in text
 
 
 # ---- observability -----------------------------------------------------------------------
@@ -447,4 +457,4 @@ def test_logs_are_json_with_request_and_session_context(api, capsys):
     started = next(line for line in lines if line["event"] == "session_started")
     assert {"request_id", "session_id", "attempt_no", "user_hash"} <= set(started)
     assert len(started["user_hash"]) == 12
-    assert all(EMAIL not in json.dumps(line) for line in lines)
+    assert all(device_id(USER) not in json.dumps(line) for line in lines)

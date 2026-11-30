@@ -19,16 +19,16 @@ from placement.adapters.sql import SqlSessionRepository, make_engine
 from placement.errors import ConcurrencyConflictError, SessionClosedError
 from placement.models import Result
 from placement.repositories import AnswerRecord, NewSession
-from placement.security import digest, hash_email
-from tests.support import KEY, postgres_url, reset_postgres
+from placement.security import digest, hash_identity
+from tests.support import KEY, device, device_id, postgres_url, reset_postgres
 
 T0 = datetime(2026, 11, 5, 9, 0, tzinfo=UTC)
 
 
-def new_session(user: str = "ali@example.com", *, sid: str = "s1", token: str = "tok") -> NewSession:
+def new_session(user: str = "ali", *, sid: str = "s1", token: str = "tok") -> NewSession:
     return NewSession(
         session_id=sid,
-        user_hash=hash_email(user, KEY),
+        user_hash=hash_identity(device(user), KEY),
         mode="adaptive",
         seed_base=None,
         random_seed=1234,
@@ -172,13 +172,13 @@ def test_listing_counting_and_streaming_exports(repo):
     repo.ping()
 
 
-def test_no_plaintext_email_in_database(tmp_path):
+def test_no_plaintext_identifier_in_database(tmp_path):
     path = tmp_path / "p.db"
     repo = _sqlite_repo(str(path))
-    repo.start_attempt(new_session("Ayse.Yilmaz@Example.com"))
+    repo.start_attempt(new_session("ayse"))
     repo.engine.dispose()
     raw = b"".join(p.read_bytes() for p in tmp_path.iterdir())
-    assert b"ayse" not in raw.lower() and b"example.com" not in raw.lower()
+    assert device_id("ayse").encode() not in raw
 
 
 LEGACY_SCHEMA = """

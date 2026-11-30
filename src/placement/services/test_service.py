@@ -60,7 +60,7 @@ from placement.scoring import (
     is_rapid_guess,
     score_with_effort,
 )
-from placement.security import digest, digests_match, hash_email
+from placement.security import Identity, digest, digests_match, hash_identity
 from placement.services.ports import (
     Clock,
     IssuedToken,
@@ -235,22 +235,23 @@ class TestService:
 
     def start(
         self,
-        email: str,
+        identity: Identity,
         *,
         mode: SessionMode = "adaptive",
         resume: bool = False,
         force_new: bool = False,
         resume_token: str | None = None,
     ) -> StartOutcome:
-        """Start a new attempt, or resume the unfinished one from the browser that began it.
+        """Start a new attempt, or resume the unfinished one.
 
-        Raises ResumableSessionExistsError when an unfinished attempt exists
-        and the caller asked for neither ``resume`` nor ``force_new``; its
-        extensions say how far it got and whether this caller may resume it.
+        An unfinished attempt may be resumed by the browser that began it (it holds the resume token) or, for an
+        authenticated identity (Google sign-in), from any device. Raises ResumableSessionExistsError when an
+        unfinished attempt exists and the caller asked for neither ``resume`` nor ``force_new``; its extensions say
+        how far it got and whether this caller may resume it.
         """
         if mode == "fixed" and not self._settings.allow_fixed_mode:
             raise FeatureDisabledError("the fixed form is disabled")
-        user_hash = hash_email(email, self._hash_key)
+        user_hash = hash_identity(identity, self._hash_key)
         structlog.contextvars.bind_contextvars(user_hash=user_hash[:12])
         existing = self._sessions.latest_in_progress(user_hash)
         if existing is not None and self._is_idle(existing):
@@ -259,8 +260,8 @@ class TestService:
 
         if resume:
             if existing is None:
-                raise SessionNotFoundError("there is no unfinished test for this email")
-            if not self._owns(existing, resume_token):
+                raise SessionNotFoundError("there is no unfinished test for this user")
+            if not (identity.authenticated or self._owns(existing, resume_token)):
                 raise PermissionDeniedError("this test can only be resumed in the browser that started it")
             snapshot = self._load(existing)
             issued = self._tokens.issue(
@@ -275,11 +276,11 @@ class TestService:
 
         if existing is not None and not force_new:
             raise ResumableSessionExistsError(
-                "an unfinished test exists for this email",
+                "an unfinished test exists for this user",
                 extensions={
                     "answered": len(self._sessions.answers(existing.session_id)),
                     "length": existing.test_length,
-                    "can_resume": self._owns(existing, resume_token),
+                    "can_resume": identity.authenticated or self._owns(existing, resume_token),
                 },
             )
 
@@ -302,7 +303,7 @@ class TestService:
         )
         structlog.contextvars.bind_contextvars(session_id=record.session_id, attempt_no=record.attempt_no)
         self._telemetry.session_started(mode=mode, resumed=False)
-        log.info("session_started", mode=mode, abandoned_previous=existing is not None)
+        log.info("session_started", mode=mode, identity=identity.kind, abandoned_previous=existing is not None)
         return StartOutcome(self._load(record), issued, resumed=False)
 
     def snapshot(self, record: SessionRecord) -> SessionSnapshot:

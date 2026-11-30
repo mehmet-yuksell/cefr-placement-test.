@@ -27,9 +27,9 @@ from placement.models import UNSURE
 from placement.repositories import BankItemRepository
 from placement.services import NullTelemetry, SeedPolicy, TestService, TestSettings
 from placement.services.presentation import UNSURE_OPTION_ID
-from tests.support import KEY, FakeClock
+from tests.support import KEY, FakeClock, device
 
-EMAIL = "ali@example.com"
+USER = device("ali")
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def run_to(service, snapshot, bank, n):
 
 def test_full_test_completes_scores_and_persists(env):
     service, repo, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, TEST_LENGTH)
+    snap = run_to(service, service.start(USER).snapshot, bank, TEST_LENGTH)
     assert snap.finished and snap.record.status == "completed"
     stored = repo.get(snap.record.session_id)
     assert stored.level is not None and stored.scaled_score is not None
@@ -92,7 +92,7 @@ def test_full_test_completes_scores_and_persists(env):
 
 def test_stage_end_requires_confirmation_and_then_locks_the_part(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 9)
+    snap = run_to(service, service.start(USER).snapshot, bank, 9)
     with pytest.raises(StageConfirmationRequiredError) as info:
         answer_current(service, snap, bank, confirm=False)
     assert info.value.extensions == {"stage": 1, "first_position": 0, "last_position": 9, "ends_test": False}
@@ -105,7 +105,7 @@ def test_stage_end_requires_confirmation_and_then_locks_the_part(env):
 
 def test_back_and_change_within_the_part_updates_state_and_storage(env):
     service, repo, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 4)
+    snap = run_to(service, service.start(USER).snapshot, bank, 4)
     target = snap.answers[1]
     wrong = option_for(service, snap.record, bank, target.item_id, correct=not target.is_correct)
     snap = service.answer(snap.record, position=1, item_id=target.item_id, option_id=wrong, response_time_ms=2000)
@@ -118,7 +118,7 @@ def test_back_and_change_within_the_part_updates_state_and_storage(env):
 
 def test_changed_answers_survive_a_reload_with_the_same_items(env):
     service, repo, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 6)
+    snap = run_to(service, service.start(USER).snapshot, bank, 6)
     target = snap.answers[2]
     other = option_for(service, snap.record, bank, target.item_id, correct=not target.is_correct)
     snap = service.answer(snap.record, position=2, item_id=target.item_id, option_id=other, response_time_ms=1)
@@ -130,7 +130,7 @@ def test_changed_answers_survive_a_reload_with_the_same_items(env):
 
 def test_result_uses_the_changed_answers(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 3)
+    snap = run_to(service, service.start(USER).snapshot, bank, 3)
     for pos in range(3):  # make the first three answers correct after all
         a = snap.answers[pos]
         if not a.is_correct:
@@ -146,7 +146,7 @@ def test_result_uses_the_changed_answers(env):
 
 def test_future_positions_and_wrong_items_are_rejected(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 2)
+    snap = run_to(service, service.start(USER).snapshot, bank, 2)
     with pytest.raises(InvalidStageTransitionError, match="not been reached"):
         service.answer(
             snap.record, position=5, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
@@ -162,7 +162,7 @@ def test_future_positions_and_wrong_items_are_rejected(env):
 
 def test_duplicate_delivery_is_idempotent(env):
     service, repo, _, bank = env
-    snap = service.start(EMAIL).snapshot
+    snap = service.start(USER).snapshot
     item_id = snap.current_item_id
     option = option_for(service, snap.record, bank, item_id, correct=True)
     first = service.answer(snap.record, position=0, item_id=item_id, option_id=option, response_time_ms=1)
@@ -173,7 +173,7 @@ def test_duplicate_delivery_is_idempotent(env):
 
 def test_stale_if_match_version_is_rejected(env):
     service, _, _, bank = env
-    snap = answer_current(service, service.start(EMAIL).snapshot, bank)
+    snap = answer_current(service, service.start(USER).snapshot, bank)
     with pytest.raises(PreconditionFailedError):
         service.answer(
             snap.record,
@@ -187,7 +187,7 @@ def test_stale_if_match_version_is_rejected(env):
 
 def test_unsure_is_stored_and_scored_wrong(env):
     service, repo, _, _ = env
-    snap = service.start(EMAIL).snapshot
+    snap = service.start(USER).snapshot
     snap = service.answer(
         snap.record, position=0, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
     )
@@ -197,19 +197,19 @@ def test_unsure_is_stored_and_scored_wrong(env):
 
 def test_quitting_early_gives_no_result_then_retake_uses_new_items(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 3)
+    snap = run_to(service, service.start(USER).snapshot, bank, 3)
     closed = service.finish(snap.record, abandon=True)
     assert closed.record.status == "abandoned"
     bundle = service.result(closed.record, lang="en")
     assert bundle.result is None and bundle.answered == 3 and bundle.min_items == MIN_ITEMS_FOR_RESULT
-    retake = service.start(EMAIL).snapshot
+    retake = service.start(USER).snapshot
     assert retake.record.attempt_no == 2
     assert retake.current_item_id not in snap.state.selected[:3]
 
 
 def test_partial_result_after_ten_answers(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, MIN_ITEMS_FOR_RESULT)
+    snap = run_to(service, service.start(USER).snapshot, bank, MIN_ITEMS_FOR_RESULT)
     closed = service.finish(snap.record, abandon=True)
     bundle = service.result(closed.record, lang="tr")
     assert bundle.result is not None and not bundle.result.complete
@@ -218,7 +218,7 @@ def test_partial_result_after_ten_answers(env):
 
 def test_finishing_unfinished_test_without_abandon_is_refused_and_finish_is_idempotent(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(EMAIL).snapshot, bank, 2)
+    snap = run_to(service, service.start(USER).snapshot, bank, 2)
     with pytest.raises(InvalidStageTransitionError):
         service.finish(snap.record, abandon=False)
     closed = service.finish(snap.record, abandon=True)
@@ -229,20 +229,20 @@ def test_finishing_unfinished_test_without_abandon_is_refused_and_finish_is_idem
 
 def test_second_full_attempt_sees_no_repeated_items(env):
     service, _, _, bank = env
-    first = run_to(service, service.start(EMAIL).snapshot, bank, TEST_LENGTH)
-    second = run_to(service, service.start(EMAIL).snapshot, bank, TEST_LENGTH)
+    first = run_to(service, service.start(USER).snapshot, bank, TEST_LENGTH)
+    second = run_to(service, service.start(USER).snapshot, bank, TEST_LENGTH)
     assert second.record.attempt_no == 2
     assert not set(first.state.selected) & set(second.state.selected)
 
 
 def test_unfinished_test_blocks_a_silent_restart_and_resumes_with_its_token(env):
     service, _, _, bank = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     snap = run_to(service, started.snapshot, bank, 4)
     with pytest.raises(ResumableSessionExistsError) as info:
-        service.start(EMAIL, resume_token=started.token.token)
+        service.start(USER, resume_token=started.token.token)
     assert info.value.extensions == {"answered": 4, "length": TEST_LENGTH, "can_resume": True}
-    resumed = service.start(EMAIL, resume=True, resume_token=started.token.token)
+    resumed = service.start(USER, resume=True, resume_token=started.token.token)
     assert resumed.resumed and resumed.snapshot.record.session_id == snap.record.session_id
     assert resumed.snapshot.state.selected == snap.state.selected
     assert resumed.snapshot.time_spent_s == pytest.approx(12.0)
@@ -253,16 +253,16 @@ def test_unfinished_test_blocks_a_silent_restart_and_resumes_with_its_token(env)
 
 def test_another_browser_cannot_resume_someone_elses_test(env):
     service, _, _, _ = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     with pytest.raises(ResumableSessionExistsError) as info:
-        service.start(EMAIL)
+        service.start(USER)
     assert info.value.extensions["can_resume"] is False
     with pytest.raises(PermissionDeniedError):
-        service.start(EMAIL, resume=True, resume_token=None)
-    other = service.start("veli@example.com")
+        service.start(USER, resume=True, resume_token=None)
+    other = service.start(device("veli@example.com"))
     with pytest.raises(PermissionDeniedError):  # a valid token of another session does not help
-        service.start(EMAIL, resume=True, resume_token=other.token.token)
-    fresh = service.start(EMAIL, force_new=True)
+        service.start(USER, resume=True, resume_token=other.token.token)
+    fresh = service.start(USER, force_new=True)
     assert fresh.snapshot.record.attempt_no == 2
     with pytest.raises(AuthenticationError):
         service.authorize("not-a-token")
@@ -271,18 +271,18 @@ def test_another_browser_cannot_resume_someone_elses_test(env):
 
 def test_idle_sessions_expire_and_do_not_block_a_new_start(env):
     service, repo, clock, bank = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     run_to(service, started.snapshot, bank, 2)
     clock.advance(hours=3)
     with pytest.raises(SessionExpiredError):
         service.authorize(started.token.token)
     assert repo.get(started.snapshot.record.session_id).status == "timeout"
-    assert service.start(EMAIL).snapshot.record.attempt_no == 2
+    assert service.start(USER).snapshot.record.attempt_no == 2
 
 
 def test_periodic_sweep_expires_idle_sessions(env):
     service, repo, clock, _ = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     clock.advance(hours=1)
     assert service.expire_idle_sessions() == 0
     clock.advance(hours=2)
@@ -293,7 +293,7 @@ def test_periodic_sweep_expires_idle_sessions(env):
 def test_fixed_form_is_disabled_unless_allowed(env, tmp_path, real_bank):
     service, repo, clock, _ = env
     with pytest.raises(FeatureDisabledError):
-        service.start(EMAIL, mode="fixed")
+        service.start(USER, mode="fixed")
     allowed = TestService(
         repo,
         BankItemRepository(real_bank),
@@ -304,7 +304,7 @@ def test_fixed_form_is_disabled_unless_allowed(env, tmp_path, real_bank):
         telemetry=NullTelemetry(),
         settings=TestSettings(allow_fixed_mode=True),
     )
-    assert allowed.start("fix@example.com", mode="fixed").snapshot.record.mode == "fixed"
+    assert allowed.start(device("fix@example.com"), mode="fixed").snapshot.record.mode == "fixed"
 
 
 def test_options_are_shuffled_per_session_with_session_bound_ids(env, real_bank):
@@ -319,8 +319,8 @@ def test_options_are_shuffled_per_session_with_session_bound_ids(env, real_bank)
         telemetry=NullTelemetry(),
         settings=TestSettings(),
     )
-    a = service.start("a@example.com").snapshot
-    b = service.start("b@example.com").snapshot
+    a = service.start(device("a@example.com")).snapshot
+    b = service.start(device("b@example.com")).snapshot
     view_a = service.question(a.record, a.current_item_id)
     assert {o.text for o in view_a.options} == set(bank.get(a.current_item_id).options)
     if a.current_item_id == b.current_item_id:
@@ -331,7 +331,7 @@ def test_options_are_shuffled_per_session_with_session_bound_ids(env, real_bank)
 
 def test_resume_fails_cleanly_when_the_bank_lost_an_answered_item(env, real_bank):
     service, repo, clock, bank = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     snap = run_to(service, started.snapshot, bank, 2)
     gone = snap.answers[0].item_id
 
@@ -350,12 +350,12 @@ def test_resume_fails_cleanly_when_the_bank_lost_an_answered_item(env, real_bank
         settings=TestSettings(),
     )
     with pytest.raises(SessionUnrecoverableError):
-        shrunk.start(EMAIL, resume=True, resume_token=started.token.token)
+        shrunk.start(USER, resume=True, resume_token=started.token.token)
 
 
 def test_resume_ignores_item_version_changes(env, real_bank):
     service, repo, clock, bank = env
-    started = service.start(EMAIL)
+    started = service.start(USER)
     snap = run_to(service, started.snapshot, bank, 3)
     bumped = type(real_bank)([replace(i, version=i.version + 1) for i in real_bank.items], real_bank.passages)
     other = TestService(
@@ -368,5 +368,5 @@ def test_resume_ignores_item_version_changes(env, real_bank):
         telemetry=NullTelemetry(),
         settings=TestSettings(),
     )
-    resumed = other.start(EMAIL, resume=True, resume_token=started.token.token)
+    resumed = other.start(USER, resume=True, resume_token=started.token.token)
     assert resumed.snapshot.state.selected[:3] == snap.state.selected[:3]

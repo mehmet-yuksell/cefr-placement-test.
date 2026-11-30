@@ -11,7 +11,7 @@
       "admin_page": "{start}–{end} / {total}",
       "admin_password": "Yönetici parolası",
       "admin_prev": "Önceki",
-      "admin_privacy": "E-posta adresleri saklanmaz; yalnızca anahtarlı özetlerinin ilk karakterleri gösterilir.",
+      "admin_privacy": "E-posta, ad veya fotoğraf saklanmaz. Kullanıcı sütununda rastgele tarayıcı kimliğinin ya da Google hesap kimliğinin anahtarlı özetinin ilk karakterleri gösterilir.",
       "admin_sessions": "Oturumlar ({n})",
       "admin_title": "Yönetici ekranı",
       "admin_wrong": "Parola yanlış.",
@@ -49,7 +49,7 @@
       "copy_button": "Kopyala",
       "copy_text": "İngilizce seviye testi sonucum: {level} · {group} · ölçekli puan {score}/100 (CEFR uyumlu tahmin).",
       "copy_title": "Sonucu paylaşın",
-      "cta_note": "E-postanız saklanmaz; yalnızca şifreli özeti tutulur.",
+      "cta_note": "E-posta, ad veya fotoğraf istemiyoruz. Bu tarayıcıda yalnızca rastgele bir kimlik saklanır; böylece kaldığınız yerden devam edebilir, testi tekrar çözdüğünüzde farklı sorular görürsünüz.",
       "cta_title": "Teste başlayın",
       "disclaimer": "Bu sonuç CEFR ile uyumlu bir tahmindir; resmi bir sertifika değildir. Soru parametreleri uzman tahminlerine dayanır ve gerçek yanıt verileriyle kalibre edilene kadar geçicidir. Test yalnızca dilbilgisi, kelime ve okuma becerilerini kapsar; dinleme, konuşma ve yazma ölçülmez. Daha güvenilir bir tahmin için birkaç hafta sonra testi yeniden çözebilirsiniz.",
       "disclaimer_title": "Önemli not",
@@ -60,8 +60,6 @@
       "download_button": "Sonuç kartını indir (.md)",
       "download_pdf_button": "Sonuç kartını PDF olarak indir",
       "elapsed": "Geçen süre: {minutes:02d}:{seconds:02d} · önerilen süre yaklaşık 15 dakika (süre sınırı yok)",
-      "email_help": "Yalnızca testi tekrar çözdüğünüzde farklı sorular gösterebilmek için kullanılır. E-postanız saklanmaz; yalnızca anahtarlı bir özeti (hash) kaydedilir.",
-      "email_label": "E-posta adresiniz",
       "err_conflict": "Test başka bir sekmede değişti; güncel hâli yüklendi.",
       "err_generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
       "err_locked": "Bu soru kilitlendi: bölümü bitti.",
@@ -79,9 +77,9 @@
       "feat3_title": "Kişisel çalışma planı",
       "feat4_text": "Testi yeniden çözdüğünüzde önceki sorular mümkün olduğunca karşınıza çıkmaz.",
       "feat4_title": "Tekrar çözülebilir",
-      "feat5_text": "Sayfayı kapatırsanız aynı e-postayla döndüğünüzde test kaldığı yerden devam eder.",
+      "feat5_text": "Sayfayı kapatıp aynı tarayıcıyla döndüğünüzde test kaldığı yerden devam eder. Google ile giriş yaptıysanız başka bir cihazdan da devam edebilirsiniz.",
       "feat5_title": "Kaldığınız yerden",
-      "feat6_text": "Hesap yok, reklam yok, dış servis yok. E-postanız saklanmaz; test tamamen yerelde çalışır.",
+      "feat6_text": "Hesap zorunlu değil, reklam yok. E-posta, ad veya fotoğraf saklanmaz; yalnızca anahtarlı özetler ve yanıtlarınız tutulur.",
       "feat6_title": "Gizlilik",
       "features_title": "Neden bu test?",
       "finish_stage_button": "Bölümü bitir",
@@ -90,6 +88,11 @@
       "footer": "CEFR uyumlu bir tahmindir; resmi bir sınav veya sertifika değildir.",
       "footer_credit": "Mehmet Yüksel · 2026",
       "fresh_button": "Yeni test başlat",
+      "google_button": "Google ile devam et",
+      "google_divider": "ya da",
+      "google_failed": "Google ile giriş doğrulanamadı. Tekrar deneyin ya da girişsiz başlayın.",
+      "google_optional": "İsteğe bağlı: Google ile giriş yaparsanız testinize başka bir cihazdan da devam edebilirsiniz. Adınız, e-postanız ve fotoğrafınız kaydedilmez; yalnızca Google hesap kimliğinizin anahtarlı bir özeti tutulur.",
+      "google_unavailable": "Google girişine şu anda ulaşılamıyor. Girişsiz başlayabilirsiniz.",
       "headline": "{level} · {group}",
       "hero_badge": "Ücretsiz · Kayıt gerekmez · Reklamsız",
       "hero_sub": "Sorular yanıtlarınıza göre uyarlanır. Sonunda yalnızca bir harf değil; seviyenizi, ne kadar emin olduğumuzu, güçlü ve zayıf becerilerinizi ve size özel bir çalışma planını görürsünüz.",
@@ -99,7 +102,7 @@
       "how_title": "Nasıl çalışır?",
       "incomplete": "Test tamamlanmadı ({n} / {total} soru); sonuç daha belirsizdir.",
       "intro": "Bu test dilbilgisi, kelime bilgisi ve okuma becerinizi ölçer ve CEFR seviyenizi (A1–C2) tahmin eder. Sorular verdiğiniz yanıtlara göre zorlaşır veya kolaylaşır. Süre sınırı yoktur; bilmediğiniz soruda en makul seçeneği işaretleyin.",
-      "invalid_email": "Lütfen geçerli bir e-posta adresi girin.",
+      "invalid_identity": "Bu tarayıcının kimliği okunamadı. Sayfayı yenileyip tekrar deneyin.",
       "language_label": "Dil / Language",
       "language_switch": "Dil seçimi",
       "loading": "Yükleniyor…",
@@ -125,6 +128,7 @@
       "plan_time_top": "C2'de amaç bir seviye atlamak değil, İngilizcenizi korumak ve genişletmektir. Farklı türlerde (akademik, edebi, teknik) düzenli okuma yapın ve birkaç ayda bir kendinizi yeniden ölçün.",
       "plan_title": "Bir sonraki seviye için eylem planı",
       "plan_vocab": "Haftada 10 yeni kelimeyi örnek cümle içinde öğrenin; 1, 3 ve 7 gün sonra tekrar edin. (haftada yaklaşık 30 dk)",
+      "privacy_link": "Gizlilik",
       "prob_title": "Seviye olasılıkları",
       "probabilities": "Seviye olasılıkları: {items}",
       "progress": "Soru {n} / {total}",
@@ -139,7 +143,7 @@
       "resume_button": "Kaldığım yerden devam et",
       "resume_failed": "Yarım kalan test geri yüklenemedi (soru havuzu değişmiş); yeni bir test başlatıldı.",
       "resume_found": "Yarım kalan bir testiniz var: {n} / {total} soru yanıtlanmış.",
-      "resume_other_browser": "Bu e-postayla başka bir tarayıcıda başlatılmış yarım bir test var. Güvenlik için o test yalnızca başlatıldığı tarayıcıdan sürdürülebilir; buradan yeni bir test başlatabilirsin.",
+      "resume_other_browser": "Yarım kalan bir testiniz var, ancak güvenlik için yalnızca başlatıldığı tarayıcıdan sürdürülebilir; buradan yeni bir test başlatabilirsiniz.",
       "resumed_toast": "Testiniz kaldığı yerden geri yüklendi.",
       "retake_button": "Testi yeniden çöz (farklı sorular)",
       "retry_button": "Tekrar dene",
@@ -222,7 +226,7 @@
     "faq": [
       {
         "q": "Test ücretsiz mi, kayıt gerekiyor mu?",
-        "a": "Evet, ücretsiz ve hesap açmanız gerekmez. E-posta yalnızca testi yeniden çözdüğünüzde farklı sorular göstermek ve yarım kalan testi geri yüklemek için kullanılır; kendisi saklanmaz."
+        "a": "Evet, ücretsiz ve hesap açmanız gerekmez; e-posta da istemiyoruz. Tarayıcınızda rastgele bir kimlik saklanır: yarım kalan testi geri yüklemek ve tekrar çözdüğünüzde farklı sorular göstermek için. Dilerseniz Google ile giriş yapabilirsiniz; bu yalnızca başka bir cihazdan devam etmenizi sağlar, adınız, e-postanız ve fotoğrafınız saklanmaz."
       },
       {
         "q": "Sonuç nasıl hesaplanıyor?",
@@ -242,7 +246,7 @@
       },
       {
         "q": "Yarıda bırakırsam ne olur?",
-        "a": "Yanıtlarınız kaydedilir. Aynı e-postayla döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 soru yanıtladıysanız «Testi bitir» ile kısmi bir sonuç da alabilirsiniz."
+        "a": "Yanıtlarınız kaydedilir. Aynı tarayıcıyla (Google ile giriş yaptıysanız herhangi bir cihazdan) döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 soru yanıtladıysanız «Testi bitir» ile kısmi bir sonuç da alabilirsiniz."
       },
       {
         "q": "Hangi beceriler ölçülüyor?",
@@ -266,7 +270,7 @@
       "admin_page": "{start}–{end} of {total}",
       "admin_password": "Admin password",
       "admin_prev": "Previous",
-      "admin_privacy": "Email addresses are never stored; only the first characters of their keyed hash are shown.",
+      "admin_privacy": "No email, name or photo is stored. The user column shows the first characters of a keyed hash of the random browser id or of the Google account id.",
       "admin_sessions": "Sessions ({n})",
       "admin_title": "Admin",
       "admin_wrong": "Wrong password.",
@@ -304,7 +308,7 @@
       "copy_button": "Copy",
       "copy_text": "My English level test result: {level} · {group} · scaled score {score}/100 (CEFR-aligned estimate).",
       "copy_title": "Share your result",
-      "cta_note": "Your email is not stored; only a keyed hash is kept.",
+      "cta_note": "We don't ask for your email, name or photo. Only a random id is kept in this browser, so you can pick up where you left off and see different questions when you retake the test.",
       "cta_title": "Start the test",
       "disclaimer": "This result is a CEFR-aligned estimate, not an official certificate. The question parameters are expert estimates and remain provisional until they are calibrated with real response data. The test covers grammar, vocabulary and reading only; listening, speaking and writing are not measured. For a more reliable estimate, take the test again in a few weeks.",
       "disclaimer_title": "Please note",
@@ -315,8 +319,6 @@
       "download_button": "Download result card (.md)",
       "download_pdf_button": "Download result card as PDF",
       "elapsed": "Time so far: {minutes:02d}:{seconds:02d} · suggested time about 15 minutes (no time limit)",
-      "email_help": "Used only to show you different questions if you take the test again. Your email is not stored; only a keyed hash of it is saved.",
-      "email_label": "Your email address",
       "err_conflict": "The test changed in another tab; the current state has been loaded.",
       "err_generic": "Something went wrong. Please try again.",
       "err_locked": "This question is locked: its part has ended.",
@@ -334,9 +336,9 @@
       "feat3_title": "A personal study plan",
       "feat4_text": "When you take the test again, questions you have seen are avoided where possible.",
       "feat4_title": "Retake-friendly",
-      "feat5_text": "Close the page and come back with the same email: the test continues where you stopped.",
+      "feat5_text": "Close the page and come back in the same browser: the test continues where you stopped. Signed in with Google? You can continue on another device too.",
       "feat5_title": "Pick up where you left off",
-      "feat6_text": "No account, no ads, no external services. Your email is not stored; the test runs entirely locally.",
+      "feat6_text": "No account required, no ads. No email, name or photo is stored, only keyed hashes and your answers.",
       "feat6_title": "Private",
       "features_title": "Why this test?",
       "finish_stage_button": "Finish this part",
@@ -345,6 +347,11 @@
       "footer": "A CEFR-aligned estimate, not an official exam or certificate.",
       "footer_credit": "Mehmet Yüksel · 2026",
       "fresh_button": "Start a new test",
+      "google_button": "Continue with Google",
+      "google_divider": "or",
+      "google_failed": "Google sign-in could not be verified. Try again, or start without signing in.",
+      "google_optional": "Optional: sign in with Google to continue your test on another device as well. Your name, email and photo are not stored; only a keyed hash of your Google account id is kept.",
+      "google_unavailable": "Google sign-in cannot be reached right now. You can start without signing in.",
       "headline": "{level} · {group}",
       "hero_badge": "Free · No sign-up · No ads",
       "hero_sub": "Questions adapt to your answers. At the end you get more than a letter: your level, how sure we are, your strong and weak skills, and a study plan made for you.",
@@ -354,7 +361,7 @@
       "how_title": "How it works",
       "incomplete": "The test was not completed ({n} of {total} questions), so the result is less certain.",
       "intro": "This test measures your grammar, vocabulary and reading and estimates your CEFR level (A1–C2). Questions get harder or easier depending on your answers. There is no time limit; if you are not sure, choose the most likely option.",
-      "invalid_email": "Please enter a valid email address.",
+      "invalid_identity": "This browser's id could not be read. Reload the page and try again.",
       "language_label": "Dil / Language",
       "language_switch": "Language",
       "loading": "Loading…",
@@ -380,6 +387,7 @@
       "plan_time_top": "At C2 the goal is to maintain and broaden your English rather than move up a level. Read widely (academic, literary, technical) and re-check yourself every few months.",
       "plan_title": "Action plan for the next level",
       "plan_vocab": "Learn 10 new words a week in example sentences and review them after 1, 3 and 7 days. (about 30 min/week)",
+      "privacy_link": "Privacy",
       "prob_title": "Level probabilities",
       "probabilities": "Level probabilities: {items}",
       "progress": "Question {n} of {total}",
@@ -394,7 +402,7 @@
       "resume_button": "Continue where I left off",
       "resume_failed": "The unfinished test could not be restored (the question bank changed); a new test has started.",
       "resume_found": "You have an unfinished test: {n} of {total} questions answered.",
-      "resume_other_browser": "There is an unfinished test for this email that was started in another browser. For security it can only be continued in that browser; you can start a new test here.",
+      "resume_other_browser": "You have an unfinished test, but for security it can only be continued in the browser that started it; you can start a new test here.",
       "resumed_toast": "Your test has been restored where you left off.",
       "retake_button": "Take the test again (different questions)",
       "retry_button": "Try again",
@@ -477,7 +485,7 @@
     "faq": [
       {
         "q": "Is the test free? Do I need an account?",
-        "a": "Yes, it is free and needs no account. Your email is only used to show you different questions when you retake the test and to restore an unfinished test; the email itself is not stored."
+        "a": "Yes, it is free and needs no account, and we don't ask for your email. A random id is kept in your browser to restore an unfinished test and to show you different questions when you retake it. You may sign in with Google; that only lets you continue on another device, and your name, email and photo are not stored."
       },
       {
         "q": "How is the result calculated?",
@@ -497,7 +505,7 @@
       },
       {
         "q": "What if I stop halfway?",
-        "a": "Your answers are saved. Come back with the same email to continue where you stopped. If you have answered at least 10 questions, “Finish the test” also gives you a partial result."
+        "a": "Your answers are saved. Come back in the same browser (or on any device, if you signed in with Google) to continue where you stopped. If you have answered at least 10 questions, “Finish the test” also gives you a partial result."
       },
       {
         "q": "Which skills are measured?",

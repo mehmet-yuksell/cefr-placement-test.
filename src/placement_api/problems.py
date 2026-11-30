@@ -24,8 +24,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from placement.errors import (
     AuthenticationError,
     ConcurrencyConflictError,
+    IdentityProviderUnavailableError,
     InvalidAnswerError,
-    InvalidEmailError,
+    InvalidIdentityError,
     InvalidStageTransitionError,
     NotFoundError,
     NotShareableError,
@@ -44,7 +45,7 @@ TYPE_PREFIX = "urn:placement:problem:"
 
 # Most specific class first: the first isinstance match wins.
 STATUS_BY_ERROR: tuple[tuple[type[PlacementDomainError], int], ...] = (
-    (InvalidEmailError, 422),
+    (InvalidIdentityError, 422),
     (InvalidAnswerError, 422),
     (AuthenticationError, 401),
     (PermissionDeniedError, 403),
@@ -58,6 +59,7 @@ STATUS_BY_ERROR: tuple[tuple[type[PlacementDomainError], int], ...] = (
     (InvalidStageTransitionError, 409),
     (RateLimitedError, 429),
     (NotShareableError, 409),
+    (IdentityProviderUnavailableError, 503),
 )
 
 log = structlog.get_logger(__name__)
@@ -116,7 +118,7 @@ async def _domain_error(request: Request, exc: Exception) -> JSONResponse:
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
-    # Input values are left out on purpose: they may contain an email address.
+    # Input values are left out on purpose: they may contain a credential or a browser id.
     errors = [
         {
             "loc": [str(part) for part in err.get("loc", ())],

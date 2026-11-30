@@ -114,11 +114,20 @@
           "409": {
             "description": "An unfinished test exists (code resumable-session-exists) and neither resume nor force_new was requested; the problem says how far it got and whether it can be resumed"
           },
+          "401": {
+            "description": "The Google credential failed verification (code invalid-credential)"
+          },
           "403": {
-            "description": "Resuming is only possible from the browser that started the test"
+            "description": "Resuming is only possible from the browser that started the test, or when signed in"
+          },
+          "404": {
+            "description": "A Google credential was sent but Google sign-in is not configured"
           },
           "429": {
             "description": "Too many attempts from this address"
+          },
+          "503": {
+            "description": "Google's signing keys could not be fetched (code identity-provider-unavailable)"
           },
           "422": {
             "description": "Validation Error",
@@ -1507,6 +1516,18 @@
           "max_audio_plays": {
             "type": "integer",
             "title": "Max Audio Plays"
+          },
+          "google_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Client Id",
+            "description": "OAuth client id for the optional Google button; null: off"
           }
         },
         "type": "object",
@@ -1520,7 +1541,8 @@
           "admin_enabled",
           "session_idle_ttl_s",
           "listening_enabled",
-          "max_audio_plays"
+          "max_audio_plays",
+          "google_client_id"
         ],
         "title": "MetaResponse"
       },
@@ -2246,11 +2268,34 @@
       },
       "StartRequest": {
         "properties": {
-          "email": {
-            "type": "string",
-            "maxLength": 254,
-            "minLength": 3,
-            "title": "Email"
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 22,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id",
+            "description": "Random id the browser creates once and keeps (at least 128 bits, base64url). Not personal data the user typed; only its keyed hash is stored."
+          },
+          "google_credential": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Credential",
+            "description": "Optional Google Sign-In ID token. When present it identifies the user and device_id is ignored."
           },
           "mode": {
             "type": "string",
@@ -2286,9 +2331,6 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "email"
-        ],
         "title": "StartRequest"
       },
       "StartResponse": {

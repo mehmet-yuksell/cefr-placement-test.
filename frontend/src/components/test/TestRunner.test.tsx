@@ -114,7 +114,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, text: string) {
 describe("TestRunner", () => {
   beforeEach(() => {
     push.mockReset();
-    saveSession({ token: "tok", sessionId: "s1", email: "a@b.co" });
+    saveSession({ token: "tok", sessionId: "s1" });
   });
 
   it("asks for confirmation before ending a part, then locks it", async () => {

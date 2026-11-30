@@ -7,9 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi.responses import FileResponse, JSONResponse
 
-from placement.errors import NotFoundError
+from placement.errors import FeatureDisabledError, NotFoundError
 from placement.pdf import card_to_pdf
 from placement.report import to_markdown
+from placement.security import Identity, device_identity
 from placement.services import ResultBundle
 from placement_api.deps import (
     ContainerDep,
@@ -53,14 +54,21 @@ def _session_response(out: SessionOut, *, status_code: int = 200) -> JSONRespons
             "description": "An unfinished test exists (code resumable-session-exists) and neither resume nor "
             "force_new was requested; the problem says how far it got and whether it can be resumed"
         },
-        403: {"description": "Resuming is only possible from the browser that started the test"},
+        401: {"description": "The Google credential failed verification (code invalid-credential)"},
+        403: {"description": "Resuming is only possible from the browser that started the test, or when signed in"},
+        404: {"description": "A Google credential was sent but Google sign-in is not configured"},
         429: {"description": "Too many attempts from this address"},
+        503: {"description": "Google's signing keys could not be fetched (code identity-provider-unavailable)"},
     },
 )
 def start(body: StartRequest, container: ContainerDep, ip: Annotated[str, Depends(client_ip)]) -> JSONResponse:
     container.limiter.check(f"start:{ip}")
     outcome = container.tests.start(
-        body.email, mode=body.mode, resume=body.resume, force_new=body.force_new, resume_token=body.resume_token
+        _identity(body, container),
+        mode=body.mode,
+        resume=body.resume,
+        force_new=body.force_new,
+        resume_token=body.resume_token,
     )
     payload = StartResponse(
         token=outcome.token.token,
@@ -73,6 +81,16 @@ def start(body: StartRequest, container: ContainerDep, ip: Annotated[str, Depend
         status_code=200 if outcome.resumed else 201,
         headers={"ETag": etag(payload.session.version), **NO_STORE},
     )
+
+
+def _identity(body: StartRequest, container: ContainerDep) -> Identity:
+    """A verified Google account when a credential is sent, else the browser's random id."""
+    if body.google_credential is not None:
+        if container.google is None:
+            raise FeatureDisabledError("Google sign-in is not configured")
+        return container.google.verify(body.google_credential)
+    assert body.device_id is not None  # guaranteed by StartRequest
+    return device_identity(body.device_id)
 
 
 @router.get("/session/{session_id}", response_model=SessionOut, summary="Session state and navigation rules")

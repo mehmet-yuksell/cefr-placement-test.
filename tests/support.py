@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Engine, text
+
+from placement.security import Identity, device_identity
 
 KEY = bytes(range(32))
 
@@ -22,6 +26,17 @@ class FakeClock:
 
     def advance(self, **delta: float) -> None:
         self.current += timedelta(**delta)
+
+
+def device_id(name: str) -> str:
+    """A stable, well-formed browser id for a named test user (128 bits, base64url)."""
+    raw = hashlib.sha256(name.encode()).digest()[:16]
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def device(name: str) -> Identity:
+    """The identity of a named test user's browser."""
+    return device_identity(device_id(name))
 
 
 def postgres_url() -> str | None:

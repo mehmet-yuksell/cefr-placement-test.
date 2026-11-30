@@ -556,6 +556,11 @@ export interface components {
             listening_enabled: boolean;
             /** Max Audio Plays */
             max_audio_plays: number;
+            /**
+             * Google Client Id
+             * @description OAuth client id for the optional Google button; null: off
+             */
+            google_client_id: string | null;
         };
         /** MissedItemOut */
         MissedItemOut: {
@@ -820,8 +825,16 @@ export interface components {
         };
         /** StartRequest */
         StartRequest: {
-            /** Email */
-            email: string;
+            /**
+             * Device Id
+             * @description Random id the browser creates once and keeps (at least 128 bits, base64url). Not personal data the user typed; only its keyed hash is stored.
+             */
+            device_id?: string | null;
+            /**
+             * Google Credential
+             * @description Optional Google Sign-In ID token. When present it identifies the user and device_id is ignored.
+             */
+            google_credential?: string | null;
             /**
              * Mode
              * @default adaptive
@@ -1029,8 +1042,22 @@ export interface operations {
                     "application/json": components["schemas"]["StartResponse"];
                 };
             };
-            /** @description Resuming is only possible from the browser that started the test */
+            /** @description The Google credential failed verification (code invalid-credential) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Resuming is only possible from the browser that started the test, or when signed in */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A Google credential was sent but Google sign-in is not configured */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1054,6 +1081,13 @@ export interface operations {
             };
             /** @description Too many attempts from this address */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google's signing keys could not be fetched (code identity-provider-unavailable) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

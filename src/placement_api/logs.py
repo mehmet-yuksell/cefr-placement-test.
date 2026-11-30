@@ -4,8 +4,8 @@ The request middleware binds ``request_id`` (and the services bind
 ``session_id``, ``attempt_no``, ``stage`` and a 12-character ``user_hash``
 prefix) to structlog context variables, so every line written while handling
 a request carries them. Standard-library loggers (uvicorn, SQLAlchemy,
-Alembic) are routed through the same renderer. Email addresses are never
-logged; tokens never either.
+Alembic) are routed through the same renderer. Browser ids and sign-in
+credentials are never logged; tokens never either.
 """
 
 from __future__ import annotations

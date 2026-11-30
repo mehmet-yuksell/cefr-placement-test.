@@ -7,6 +7,7 @@ from importlib.metadata import version as package_version
 
 from sqlalchemy import Engine
 
+from placement.adapters.google_identity import GoogleIdTokenVerifier
 from placement.adapters.migrations import upgrade_database
 from placement.adapters.sql import SqlSessionRepository, make_engine
 from placement.adapters.tokens import JwtTokenCodec
@@ -43,6 +44,7 @@ class Container:
     shares: ShareService
     telemetry: PrometheusTelemetry
     limiter: RateLimiter
+    google: GoogleIdTokenVerifier | None = None
 
     def close(self) -> None:
         self.engine.dispose()
@@ -114,4 +116,5 @@ def build_container(
             limit=settings.rate_limit_per_minute,
             redis_url=settings.redis_url.get_secret_value() if settings.redis_url else None,
         ),
+        GoogleIdTokenVerifier(settings.google_client_id) if settings.google_client_id else None,
     )

@@ -64,4 +64,5 @@ def meta(container: ContainerDep) -> MetaResponse:
         session_idle_ttl_s=settings.session_idle_ttl_minutes * 60,
         listening_enabled=settings.listening_enabled,
         max_audio_plays=MAX_AUDIO_PLAYS,
+        google_client_id=settings.google_client_id,
     )

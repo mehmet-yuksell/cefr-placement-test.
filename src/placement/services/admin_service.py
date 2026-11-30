@@ -1,7 +1,7 @@
 """Use cases of the operator: sign in, list sessions, item exposure, calibration exports.
 
 The admin surface exists only when a password is configured. The database
-never holds an email address, only its keyed hash, so nothing here can
+never holds an email address or other identifier, only keyed hashes, so nothing here can
 reveal one.
 """
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LANGS, useI18n } from "@/i18n";
+import { PRIVACY_PATH } from "@/i18n/privacy";
 
 export function TopBar() {
   const { lang, setLang, t } = useI18n();
@@ -41,11 +42,17 @@ export function TopBar() {
 }
 
 export function Footer() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <footer className="mt-12 border-t border-line pt-5 text-center text-sm text-muted">
       <p>{t("footer")}</p>
-      <p className="mt-1 text-xs">{t("footer_credit")}</p>
+      <p className="mt-1 text-xs">
+        <Link href={PRIVACY_PATH[lang]} className="font-semibold underline-offset-2 hover:text-ink hover:underline">
+          {t("privacy_link")}
+        </Link>
+        <span aria-hidden> · </span>
+        {t("footer_credit")}
+      </p>
     </footer>
   );
 }

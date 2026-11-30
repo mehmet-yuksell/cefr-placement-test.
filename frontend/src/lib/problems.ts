@@ -9,8 +9,12 @@ export function errorMessage(error: unknown, t: I18n["t"]): string {
     case NETWORK_ERROR:
     case "upstream-unavailable":
       return t("err_network");
-    case "invalid-email":
-      return t("invalid_email");
+    case "invalid-identity":
+      return t("invalid_identity");
+    case "invalid-credential":
+      return t("google_failed");
+    case "identity-provider-unavailable":
+      return t("google_unavailable");
     case "session-expired":
       return t("err_session_expired");
     case "authentication-failed":

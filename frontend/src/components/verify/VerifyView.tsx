@@ -2,6 +2,7 @@ import { ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
 import { translate, type Lang } from "@/i18n/core";
+import { PRIVACY_PATH } from "@/i18n/privacy";
 import type { Verified } from "@/lib/api";
 import { levelColor } from "@/lib/levels";
 
@@ -80,7 +81,12 @@ export function VerifyView({ data, lang, shareId }: { data: Verified; lang: Lang
           {t("verify_take")}
         </Link>
       </p>
-      <footer className="mt-10 border-t border-line pt-5 text-center text-small text-muted">{t("footer")}</footer>
+      <footer className="mt-10 border-t border-line pt-5 text-center text-small text-muted">
+        <p>{t("footer")}</p>
+        <Link href={PRIVACY_PATH[lang]} className="mt-1 inline-block font-semibold hover:text-ink hover:underline">
+          {t("privacy_link")}
+        </Link>
+      </footer>
     </main>
   );
 }

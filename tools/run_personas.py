@@ -17,6 +17,8 @@ deployment is exercised (its own seed applies).
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import random
 import sys
 import tempfile
@@ -48,7 +50,8 @@ def run_persona(client: httpx.Client, name: str, theta: float, lang: str, seed: 
     """Take a full test for one persona through the API and return its card."""
     bank = load_bank()
     rng = random.Random(f"{seed}:{name}")
-    started = client.post("/api/test/start", json={"email": f"{name.lower()}@example.org", "force_new": True})
+    device_id = base64.urlsafe_b64encode(hashlib.sha256(name.encode()).digest()[:16]).rstrip(b"=").decode()
+    started = client.post("/api/test/start", json={"device_id": device_id, "force_new": True})
     started.raise_for_status()
     token = started.json()["token"]
     headers = {"Authorization": f"Bearer {token}"}

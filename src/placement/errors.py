@@ -24,9 +24,11 @@ class PlacementDomainError(Exception):
         self.extensions: dict[str, object] = dict(extensions or {})
 
 
-class InvalidEmailError(PlacementDomainError):
-    code = "invalid-email"
-    title = "The email address is not valid"
+class InvalidIdentityError(PlacementDomainError):
+    """A malformed browser id or account id."""
+
+    code = "invalid-identity"
+    title = "The identity is not valid"
 
 
 class AuthenticationError(PlacementDomainError):
@@ -34,6 +36,20 @@ class AuthenticationError(PlacementDomainError):
 
     code = "authentication-failed"
     title = "Authentication failed"
+
+
+class InvalidCredentialError(AuthenticationError):
+    """A third-party sign-in credential (a Google ID token) that fails verification."""
+
+    code = "invalid-credential"
+    title = "The sign-in could not be verified"
+
+
+class IdentityProviderUnavailableError(PlacementDomainError):
+    """The sign-in provider's keys could not be fetched; the caller may start without signing in."""
+
+    code = "identity-provider-unavailable"
+    title = "The sign-in provider cannot be reached"
 
 
 class PermissionDeniedError(PlacementDomainError):
@@ -116,7 +132,7 @@ class ResumableSessionExistsError(PlacementDomainError):
     """A new test was requested while an unfinished one exists for this user."""
 
     code = "resumable-session-exists"
-    title = "An unfinished test exists for this email"
+    title = "An unfinished test exists for this user"
 
 
 class SessionUnrecoverableError(PlacementDomainError):

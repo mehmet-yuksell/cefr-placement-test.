@@ -21,7 +21,7 @@ from placement.scoring import (
     score_with_effort,
 )
 from placement.services import NullTelemetry, SeedPolicy, TestService, TestSettings
-from tests.support import KEY, FakeClock
+from tests.support import KEY, FakeClock, device
 from tests.test_sql_repository import LEGACY_SCHEMA
 
 
@@ -115,7 +115,7 @@ def service_for(tmp_path, real_bank, mode):
 
 
 def take_test(service, real_bank, *, fast_every: int, fast_ms: int = 300, slow_ms: int = 9000):
-    snap = service.start("speedy@example.com").snapshot
+    snap = service.start(device("speedy@example.com")).snapshot
     while not snap.finished:
         item = real_bank.get(snap.current_item_id)
         view = service.question(snap.record, item.id)
@@ -164,7 +164,7 @@ def test_off_mode_scores_match_the_plain_engine_score(tmp_path, real_bank):
 
 def test_first_view_time_survives_answer_changes(tmp_path, real_bank):
     service, repo, engine = service_for(tmp_path, real_bank, "flag")
-    snap = service.start("change@example.com").snapshot
+    snap = service.start(device("change@example.com")).snapshot
     item_id = snap.current_item_id
     options = service.question(snap.record, item_id).options
     snap = service.answer(snap.record, position=0, item_id=item_id, option_id=options[0].id, response_time_ms=800)

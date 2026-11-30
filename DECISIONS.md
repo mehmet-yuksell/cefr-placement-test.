@@ -430,3 +430,44 @@ lock, or needing an external network service, paid API or new outside service, s
   (The brief named `PLACEMENT_DATABASE_URL`; the tests read `PLACEMENT_TEST_DATABASE_URL` so a test run can never
   point at the application's own database, whose tables the reset drops.)
 - README updated (Turkish summary, configuration, endpoints, test counts, limitations) and ADR 0008 added.
+
+## Web release: no email, optional Google sign-in, privacy notice
+
+Assumption: this work followed items 6 and 7 of the request; items 1-5 were not part of the message. They were read
+from 6 and 7 as "remove the email, add an optional Google sign-in" and implemented as below (ADR 0009).
+
+- **Email removed.** The start card asks for nothing. The browser creates a 128-bit random id once
+  (`placement.device` in `localStorage`) and sends it as `device_id`; the API stores HMAC-SHA256 of
+  `"device:<id>"`. Reason: the email was never verified or used for contact, only hashed; a random id does the same
+  job without collecting personal data. Retakes from the same browser still avoid seen items, and resuming still
+  needs the session's resume token.
+- **Google optional** (`GOOGLE_CLIENT_ID`, announced through `/api/meta`). The user hash is HMAC of `"google:<sub>"`.
+  Reason for optional: the test works without an account, and a required login would exclude people and make
+  Google a hard dependency. What it adds: resuming on another device (an authenticated identity may resume without
+  the resume token; the token rotates, so the other device's copy is revoked). Email, name and picture claims are
+  never read or stored; neither is the token.
+- **Verification** with PyJWT (`pyjwt[crypto]`, RS256 only) against Google's JWKS, cached for an hour; audience,
+  issuer, expiry and a non-empty ASCII `sub` are required. Tests use a locally generated RSA key through the same
+  key-source interface, so no test touches the network.
+- **GIS loaded on click only.** Reason: a visitor who never signs in sends nothing to Google. Cost: one extra click
+  (our button, then Google's official button).
+- **Offline rule lifted.** The site is published on the web, so "runs entirely locally / no external service" was
+  removed from the texts. Fonts stay self-hosted (speed and privacy). The CSP allows only
+  `https://accounts.google.com/gsi/` beyond the site itself. `Referrer-Policy` moved from `no-referrer` to
+  `strict-origin-when-cross-origin` because GIS checks the requesting origin; other sites still get only the origin.
+- **Texts.** Every TR/EN string that mentioned the email was rewritten (start card, `cta_note`, `feat5`, `feat6`,
+  FAQ, resume notices, `admin_privacy`, the share dialog). New keys: `google_*`, `invalid_identity`,
+  `privacy_link`. Problem codes: `invalid-identity` (422), `invalid-credential` (401),
+  `identity-provider-unavailable` (503); `invalid-email` is gone.
+- **Privacy notice** at `/gizlilik` and `/privacy` (text in `frontend/src/i18n/privacy.ts`), linked from every
+  footer. It is a draft: the page sources start with a comment saying so, and the controller, contact, hosting,
+  retention period and legal grounds are placeholders for legal review. Every factual statement in it was checked
+  against the code (what is stored, IP addresses only in the 60-second rate-limit window and never in logs, no
+  cookies).
+- **Cookies.** The application sets none (test token in `localStorage`, admin token in memory), so there is nothing
+  to mark Secure/SameSite; a test asserts that no API response sets a cookie. TLS and HSTS belong to the edge proxy.
+- **Configuration.** `PUBLIC_ORIGIN` renamed to `PUBLIC_BASE_URL`; `GOOGLE_CLIENT_ID` added to `.env.example` and
+  compose (the API reads `PLACEMENT_GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_ID`, and refuses a value that is not an
+  `….apps.googleusercontent.com` client id). README has the Google Cloud Console steps.
+- **Existing data.** Old records keep their email-based hashes. No new identity can match them, so returning users
+  start a fresh no-repeat history and old unfinished tests cannot be resumed; the answers stay for calibration.

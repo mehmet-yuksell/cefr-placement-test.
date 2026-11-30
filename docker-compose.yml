@@ -15,6 +15,8 @@ x-api-env: &api-env
   PLACEMENT_PROXY_HOPS: "1"
   # Rate-limit windows shared by all API replicas (falls back to memory if Redis is down).
   PLACEMENT_REDIS_URL: redis://redis:6379/0
+  # Optional Google sign-in (empty: off). The web app reads it from /api/meta, so only the API needs it.
+  PLACEMENT_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
 
 services:
   db:
@@ -76,7 +78,7 @@ services:
     environment:
       API_ORIGIN: http://api:8000
       # Public address of the site (absolute links in shared-result previews).
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
     depends_on:
       api:
         condition: service_healthy

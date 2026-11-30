@@ -90,7 +90,7 @@ describe("api client", () => {
   it("does not retry starting a test and reports network failures", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
     const client = createClient({ fetchImpl, sleep: () => Promise.resolve() });
-    const error = await client.start({ email: "a@b.co" }).catch((e: unknown) => e);
+    const error = await client.start({ device_id: "A".repeat(22) }).catch((e: unknown) => e);
     expect((error as ApiError).code).toBe(NETWORK_ERROR);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });

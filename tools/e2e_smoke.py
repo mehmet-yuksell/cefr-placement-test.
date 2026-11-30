@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-import uuid
 from pathlib import Path
 
 from playwright.sync_api import Page, expect, sync_playwright
@@ -68,7 +67,6 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
             shots.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
 
-    email = f"e2e-{uuid.uuid4().hex[:8]}@example.com"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=not headed)
         context = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
@@ -79,14 +77,24 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         page.goto(base_url)
         expect(page.get_by_role("heading", level=1)).to_contain_text("15")
         page.get_by_role("button", name="EN", exact=True).click()
-        expect(page.get_by_label("Your email address")).to_be_visible()
+        expect(page.get_by_role("button", name=re.compile("Start the test"))).to_be_visible()
         page.get_by_role("button", name="TR", exact=True).click()
+        # No email field any more, and Google is not contacted unless the user asks for it.
+        expect(page.locator("input[type=email]")).to_have_count(0)
+        assert not page.evaluate(
+            "performance.getEntriesByType('resource').some(e => !e.name.startsWith(location.origin))"
+        ), "the landing page contacted another origin"
         shot(page, "01-landing")
 
-        page.get_by_label("E-posta adresiniz").fill("not-an-email")
-        page.get_by_role("button", name=re.compile("Teste başla")).click()
-        expect(page.locator("form [role=alert]")).to_be_visible()
-        page.get_by_label("E-posta adresiniz").fill(email)
+        page.get_by_role("link", name="Gizlilik").click()
+        page.wait_for_url("**/gizlilik")
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Aydınlatma")
+        page.get_by_role("link", name="English version").click()
+        page.wait_for_url("**/privacy")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Privacy Notice")
+        shot(page, "11-privacy")
+        page.goto(base_url)
+
         page.get_by_role("button", name=re.compile("Teste başla")).click()
         page.wait_for_url("**/test")
         expect(page.get_by_role("radio").first).to_be_visible()
@@ -178,7 +186,6 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         overflow = mobile.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         assert overflow <= 0, f"horizontal overflow of {overflow}px at 375px"
         shot(mobile, "06-landing-phone")
-        mobile.get_by_label("E-posta adresiniz").fill(f"phone-{email}")
         mobile.get_by_role("button", name=re.compile("Teste başla")).click()
         mobile.wait_for_url("**/test")
         expect(mobile.get_by_role("navigation").locator("button[data-state]")).to_have_count(TEST_LENGTH)

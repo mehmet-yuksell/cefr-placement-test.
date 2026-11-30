@@ -21,12 +21,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "start_disclaimer": (
             "Sonuç resmi bir sertifika değil, CEFR ile uyumlu bir tahmindir. Dinleme, konuşma ve yazma ölçülmez."
         ),
-        "email_label": "E-posta adresiniz",
-        "email_help": (
-            "Yalnızca testi tekrar çözdüğünüzde farklı sorular gösterebilmek için kullanılır. "
-            "E-postanız saklanmaz; yalnızca anahtarlı bir özeti (hash) kaydedilir."
+        "google_divider": "ya da",
+        "google_button": "Google ile devam et",
+        "google_optional": (
+            "İsteğe bağlı: Google ile giriş yaparsanız testinize başka bir cihazdan da devam edebilirsiniz. Adınız, "
+            "e-postanız ve fotoğrafınız kaydedilmez; yalnızca Google hesap kimliğinizin anahtarlı bir özeti tutulur."
         ),
-        "invalid_email": "Lütfen geçerli bir e-posta adresi girin.",
+        "google_failed": "Google ile giriş doğrulanamadı. Tekrar deneyin ya da girişsiz başlayın.",
+        "google_unavailable": "Google girişine şu anda ulaşılamıyor. Girişsiz başlayabilirsiniz.",
+        "invalid_identity": "Bu tarayıcının kimliği okunamadı. Sayfayı yenileyip tekrar deneyin.",
+        "privacy_link": "Gizlilik",
         "advanced": "Gelişmiş",
         "mode_label": "Test biçimi",
         "mode_adaptive": "Uyarlamalı (önerilen)",
@@ -54,7 +58,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "admin_no_data": "Henüz kayıt yok.",
         "admin_csv_sessions": "Oturumları CSV olarak indir",
         "admin_csv_responses": "Yanıtları CSV olarak indir",
-        "admin_privacy": "E-posta adresleri saklanmaz; yalnızca anahtarlı özetlerinin ilk karakterleri gösterilir.",
+        "admin_privacy": (
+            "E-posta, ad veya fotoğraf saklanmaz. Kullanıcı sütununda rastgele tarayıcı kimliğinin ya da Google hesap "
+            "kimliğinin anahtarlı özetinin ilk karakterleri gösterilir."
+        ),
         "col_user": "Kullanıcı (özet)",
         "col_started": "Başlangıç",
         "col_attempt": "Deneme",
@@ -137,12 +144,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "start_disclaimer": (
             "The result is a CEFR-aligned estimate, not an official certificate. Listening, speaking and writing are not measured."
         ),
-        "email_label": "Your email address",
-        "email_help": (
-            "Used only to show you different questions if you take the test again. Your email is not stored; "
-            "only a keyed hash of it is saved."
+        "google_divider": "or",
+        "google_button": "Continue with Google",
+        "google_optional": (
+            "Optional: sign in with Google to continue your test on another device as well. Your name, email and "
+            "photo are not stored; only a keyed hash of your Google account id is kept."
         ),
-        "invalid_email": "Please enter a valid email address.",
+        "google_failed": "Google sign-in could not be verified. Try again, or start without signing in.",
+        "google_unavailable": "Google sign-in cannot be reached right now. You can start without signing in.",
+        "invalid_identity": "This browser's id could not be read. Reload the page and try again.",
+        "privacy_link": "Privacy",
         "advanced": "Advanced",
         "mode_label": "Test format",
         "mode_adaptive": "Adaptive (recommended)",
@@ -170,7 +181,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "admin_no_data": "No records yet.",
         "admin_csv_sessions": "Download sessions as CSV",
         "admin_csv_responses": "Download responses as CSV",
-        "admin_privacy": "Email addresses are never stored; only the first characters of their keyed hash are shown.",
+        "admin_privacy": (
+            "No email, name or photo is stored. The user column shows the first characters of a keyed hash of the "
+            "random browser id or of the Google account id."
+        ),
         "col_user": "User (hash)",
         "col_started": "Started",
         "col_attempt": "Attempt",
@@ -419,7 +433,10 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
             "olduğumuzu, güçlü ve zayıf becerilerinizi ve size özel bir çalışma planını görürsünüz."
         ),
         "cta_title": "Teste başlayın",
-        "cta_note": "E-postanız saklanmaz; yalnızca şifreli özeti tutulur.",
+        "cta_note": (
+            "E-posta, ad veya fotoğraf istemiyoruz. Bu tarayıcıda yalnızca rastgele bir kimlik saklanır; böylece "
+            "kaldığınız yerden devam edebilir, testi tekrar çözdüğünüzde farklı sorular görürsünüz."
+        ),
         "stat_questions": "{n} soru",
         "stat_questions_label": "uyarlamalı",
         "stat_minutes": "~15 dk",
@@ -448,9 +465,15 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "feat4_title": "Tekrar çözülebilir",
         "feat4_text": "Testi yeniden çözdüğünüzde önceki sorular mümkün olduğunca karşınıza çıkmaz.",
         "feat5_title": "Kaldığınız yerden",
-        "feat5_text": "Sayfayı kapatırsanız aynı e-postayla döndüğünüzde test kaldığı yerden devam eder.",
+        "feat5_text": (
+            "Sayfayı kapatıp aynı tarayıcıyla döndüğünüzde test kaldığı yerden devam eder. Google ile giriş "
+            "yaptıysanız başka bir cihazdan da devam edebilirsiniz."
+        ),
         "feat6_title": "Gizlilik",
-        "feat6_text": "Hesap yok, reklam yok, dış servis yok. E-postanız saklanmaz; test tamamen yerelde çalışır.",
+        "feat6_text": (
+            "Hesap zorunlu değil, reklam yok. E-posta, ad veya fotoğraf saklanmaz; yalnızca anahtarlı özetler ve "
+            "yanıtlarınız tutulur."
+        ),
         "cefr_title": "CEFR seviyeleri",
         "cefr_sub": "Avrupa Ortak Dil Çerçevesi, dil yeterliliğini altı seviyede tanımlar.",
         "faq_title": "Sık sorulan sorular",
@@ -458,8 +481,8 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "resume_found": "Yarım kalan bir testiniz var: {n} / {total} soru yanıtlanmış.",
         "resume_button": "Kaldığım yerden devam et",
         "resume_other_browser": (
-            "Bu e-postayla başka bir tarayıcıda başlatılmış yarım bir test var. Güvenlik için o test yalnızca "
-            "başlatıldığı tarayıcıdan sürdürülebilir; buradan yeni bir test başlatabilirsin."
+            "Yarım kalan bir testiniz var, ancak güvenlik için yalnızca başlatıldığı tarayıcıdan sürdürülebilir; "
+            "buradan yeni bir test başlatabilirsiniz."
         ),
         "fresh_button": "Yeni test başlat",
         "resumed_toast": "Testiniz kaldığı yerden geri yüklendi.",
@@ -512,7 +535,10 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
             "your strong and weak skills, and a study plan made for you."
         ),
         "cta_title": "Start the test",
-        "cta_note": "Your email is not stored; only a keyed hash is kept.",
+        "cta_note": (
+            "We don't ask for your email, name or photo. Only a random id is kept in this browser, so you can pick up "
+            "where you left off and see different questions when you retake the test."
+        ),
         "stat_questions": "{n} questions",
         "stat_questions_label": "adaptive",
         "stat_minutes": "~15 min",
@@ -541,9 +567,14 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "feat4_title": "Retake-friendly",
         "feat4_text": "When you take the test again, questions you have seen are avoided where possible.",
         "feat5_title": "Pick up where you left off",
-        "feat5_text": "Close the page and come back with the same email: the test continues where you stopped.",
+        "feat5_text": (
+            "Close the page and come back in the same browser: the test continues where you stopped. Signed in with "
+            "Google? You can continue on another device too."
+        ),
         "feat6_title": "Private",
-        "feat6_text": "No account, no ads, no external services. Your email is not stored; the test runs entirely locally.",
+        "feat6_text": (
+            "No account required, no ads. No email, name or photo is stored, only keyed hashes and your answers."
+        ),
         "cefr_title": "The CEFR levels",
         "cefr_sub": "The Common European Framework describes language ability in six levels.",
         "faq_title": "Frequently asked questions",
@@ -551,8 +582,8 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "resume_found": "You have an unfinished test: {n} of {total} questions answered.",
         "resume_button": "Continue where I left off",
         "resume_other_browser": (
-            "There is an unfinished test for this email that was started in another browser. For security it can "
-            "only be continued in that browser; you can start a new test here."
+            "You have an unfinished test, but for security it can only be continued in the browser that started "
+            "it; you can start a new test here."
         ),
         "fresh_button": "Start a new test",
         "resumed_toast": "Your test has been restored where you left off.",
@@ -710,8 +741,10 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "Test ücretsiz mi, kayıt gerekiyor mu?",
             (
-                "Evet, ücretsiz ve hesap açmanız gerekmez. E-posta yalnızca testi yeniden çözdüğünüzde farklı sorular "
-                "göstermek ve yarım kalan testi geri yüklemek için kullanılır; kendisi saklanmaz."
+                "Evet, ücretsiz ve hesap açmanız gerekmez; e-posta da istemiyoruz. Tarayıcınızda rastgele bir kimlik "
+                "saklanır: yarım kalan testi geri yüklemek ve tekrar çözdüğünüzde farklı sorular göstermek için. "
+                "Dilerseniz Google ile giriş yapabilirsiniz; bu yalnızca başka bir cihazdan devam etmenizi sağlar, "
+                "adınız, e-postanız ve fotoğrafınız saklanmaz."
             ),
         ),
         (
@@ -748,8 +781,9 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "Yarıda bırakırsam ne olur?",
             (
-                "Yanıtlarınız kaydedilir. Aynı e-postayla döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 "
-                "soru yanıtladıysanız «Testi bitir» ile kısmi bir sonuç da alabilirsiniz."
+                "Yanıtlarınız kaydedilir. Aynı tarayıcıyla (Google ile giriş yaptıysanız herhangi bir cihazdan) "
+                "döndüğünüzde kaldığınız yerden devam edebilirsiniz. En az 10 soru yanıtladıysanız «Testi bitir» ile "
+                "kısmi bir sonuç da alabilirsiniz."
             ),
         ),
         (
@@ -768,8 +802,10 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "Is the test free? Do I need an account?",
             (
-                "Yes, it is free and needs no account. Your email is only used to show you different questions when you "
-                "retake the test and to restore an unfinished test; the email itself is not stored."
+                "Yes, it is free and needs no account, and we don't ask for your email. A random id is kept in your "
+                "browser to restore an unfinished test and to show you different questions when you retake it. You "
+                "may sign in with Google; that only lets you continue on another device, and your name, email and "
+                "photo are not stored."
             ),
         ),
         (
@@ -806,8 +842,9 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "What if I stop halfway?",
             (
-                "Your answers are saved. Come back with the same email to continue where you stopped. If you have "
-                "answered at least 10 questions, “Finish the test” also gives you a partial result."
+                "Your answers are saved. Come back in the same browser (or on any device, if you signed in with "
+                "Google) to continue where you stopped. If you have answered at least 10 questions, “Finish the "
+                "test” also gives you a partial result."
             ),
         ),
         (

@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     # Shared rate-limit windows for all replicas (redis://host:6379/0). Unset: per-process memory.
     redis_url: SecretStr | None = None
     metrics_enabled: bool = True
+    # Optional Google sign-in: the OAuth 2.0 web client id (…apps.googleusercontent.com). Unset: no Google button.
+    google_client_id: str | None = Field(
+        default=None, validation_alias=AliasChoices("PLACEMENT_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_ID")
+    )
 
     # Logging.
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -69,9 +73,19 @@ class Settings(BaseSettings):
     def _empty_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value is not None and value.get_secret_value() else None
 
+    @field_validator("google_client_id")
+    @classmethod
+    def _google_client_id(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if not value.endswith(".apps.googleusercontent.com"):
+            raise ValueError("GOOGLE_CLIENT_ID must be an OAuth web client id ending in .apps.googleusercontent.com")
+        return value
+
     @model_validator(mode="after")
     def _production_needs_explicit_secrets(self) -> Settings:
-        # A key file is per host: replicas would hash emails differently and reject each other's tokens.
+        # A key file is per host: replicas would hash identities differently and reject each other's tokens.
         if self.environment == "production" and self.secret_key is None:
             raise ValueError("PLACEMENT_SECRET_KEY must be set in production")
         return self

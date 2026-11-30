@@ -145,7 +145,8 @@ export function createClient(config: ClientConfig = {}) {
     raw,
     meta: () => json<Meta>("/api/meta"),
     start: (body: {
-      email: string;
+      device_id?: string;
+      google_credential?: string;
       mode?: "adaptive" | "fixed";
       resume?: boolean;
       force_new?: boolean;

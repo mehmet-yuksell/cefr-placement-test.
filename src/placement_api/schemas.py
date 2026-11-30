@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from placement.config import CEFR_LEVELS, CUT_SCORES, SCALED_THETA_RANGE
 from placement.i18n import level_group, t
@@ -39,11 +39,30 @@ class OutModel(BaseModel):
 
 
 class StartRequest(StrictModel):
-    email: str = Field(min_length=3, max_length=254)
+    device_id: str | None = Field(
+        default=None,
+        min_length=22,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_-]+$",
+        description="Random id the browser creates once and keeps (at least 128 bits, base64url). Not personal data "
+        "the user typed; only its keyed hash is stored.",
+    )
+    google_credential: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=4096,
+        description="Optional Google Sign-In ID token. When present it identifies the user and device_id is ignored.",
+    )
     mode: Mode = "adaptive"
     resume: bool = False
     force_new: bool = False
     resume_token: str | None = Field(default=None, max_length=4096)
+
+    @model_validator(mode="after")
+    def _needs_an_identity(self) -> StartRequest:
+        if self.device_id is None and self.google_credential is None:
+            raise ValueError("either device_id or google_credential is required")
+        return self
 
 
 class AnswerRequest(StrictModel):
@@ -428,6 +447,7 @@ class MetaResponse(OutModel):
     session_idle_ttl_s: int
     listening_enabled: bool
     max_audio_plays: int
+    google_client_id: str | None = Field(description="OAuth client id for the optional Google button; null: off")
 
 
 class HealthResponse(OutModel):

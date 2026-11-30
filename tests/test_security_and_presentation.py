@@ -13,17 +13,18 @@ from placement.errors import (
     AuthenticationError,
     FeatureDisabledError,
     InvalidAnswerError,
-    InvalidEmailError,
+    InvalidIdentityError,
 )
 from placement.models import UNSURE
 from placement.repositories import BankItemRepository
 from placement.security import (
     derive_key,
+    device_identity,
     digest,
     digests_match,
-    hash_email,
+    google_identity,
+    hash_identity,
     load_or_create_key,
-    normalise_email,
 )
 from placement.services import AdminService
 from placement.services.presentation import (
@@ -36,16 +37,22 @@ from placement.services.presentation import (
 from tests.support import KEY
 
 
-def test_email_normalisation_and_keyed_hashing(tmp_path):
+def test_identities_and_keyed_hashing(tmp_path):
     key = load_or_create_key(tmp_path / "k")
     assert load_or_create_key(tmp_path / "k") == key
-    assert hash_email("  Ali@Example.COM ", key) == hash_email("ali@example.com", key)
-    assert hash_email("ali@example.com", key) != hash_email("ali@example.com", b"o" * 32)
-    assert "@" not in hash_email("ali@example.com", key)
-    assert normalise_email(" A@B.co ") == "a@b.co"
-    for bad in ("not-an-email", "a@b", "a b@c.de", "x" * 250 + "@a.io"):
-        with pytest.raises(InvalidEmailError):
-            normalise_email(bad)
+    browser = device_identity("A" * 22)
+    assert hash_identity(browser, key) == hash_identity(device_identity("A" * 22), key)
+    assert hash_identity(browser, key) != hash_identity(browser, b"o" * 32)
+    assert len(hash_identity(browser, key)) == 64 and "A" * 22 not in hash_identity(browser, key)
+    # The kind is hashed too: a Google account id never maps to the same user as an equal browser id.
+    assert hash_identity(google_identity("A" * 22), key) != hash_identity(browser, key)
+    assert google_identity("1234567890").authenticated and not browser.authenticated
+    for bad in ("short", "A" * 21, "A" * 129, "a b" + "c" * 22, "A" * 22 + "\n", "ali@example.com" + "x" * 10):
+        with pytest.raises(InvalidIdentityError):
+            device_identity(bad)
+    for bad in ("", "x" * 256, "ş" * 5, "a\tb"):
+        with pytest.raises(InvalidIdentityError):
+            google_identity(bad)
 
 
 def test_concurrent_key_creation_yields_one_key(tmp_path):

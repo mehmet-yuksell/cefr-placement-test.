@@ -166,7 +166,7 @@ def test_replay_rebuilds_the_same_test(big_bank):
 
 @pytest.mark.parametrize("theta", [-1.5, 0.5, 1.5])
 def test_real_bank_gives_five_attempts_without_repeats(real_bank, theta):
-    """A user retaking with the same email sees new items for 5 attempts (144-item bank)."""
+    """A user retaking from the same browser sees new items for 5 attempts (144-item bank)."""
     seen: dict[str, int] = {}
     for attempt in range(1, 6):
         state = run(real_bank, knows_up_to(theta), seed=500 + attempt, seen=seen)

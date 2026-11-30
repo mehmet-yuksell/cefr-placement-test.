@@ -77,8 +77,8 @@ def api(tmp_path):
     container.close()
 
 
-def finished(api, email="share@example.com"):
-    s = start(api, email)
+def finished(api, user="share"):
+    s = start(api, user)
     session = run_to(api, s["token"], s["session"], TEST_LENGTH)
     return s["token"], session["session_id"]
 

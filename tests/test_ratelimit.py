@@ -20,7 +20,7 @@ from placement_api.ratelimit import (
     build_limiter,
 )
 from placement_api.settings import Settings
-from tests.support import FakeClock
+from tests.support import FakeClock, device_id
 
 
 class Ticker:
@@ -151,7 +151,9 @@ def test_api_keeps_working_and_limiting_when_redis_is_down(tmp_path):
     )
     container = build_container(settings, clock=FakeClock())
     with TestClient(create_app(container=container)) as client:
-        codes = [client.post("/api/test/start", json={"email": f"u{i}@x.io"}).status_code for i in range(3)]
+        codes = [
+            client.post("/api/test/start", json={"device_id": device_id(f"u{i}@x.io")}).status_code for i in range(3)
+        ]
         ready = client.get("/readyz")
     container.close()
     assert codes == [201, 201, 429]

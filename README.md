@@ -22,6 +22,12 @@ sertifika değil, CEFR ile hizalanmış bir tahmindir.
   nedenleri, çalışma planı, PDF/Markdown, isteğe bağlı ve geri alınabilir paylaşım bağlantısı
   (`/verify/...`, kimlik doğrulaması yapılmadığını açıkça belirtir).
 - **Hızlı tahmin tespiti:** `PLACEMENT_RAPID_GUESS_MODE=off|flag|exclude` (varsayılan `off`: puanlar değişmez).
+- **Kimlik:** e-posta istenmez. Tarayıcı rastgele bir kimlik tutar; sunucuda yalnızca anahtarlı özeti (HMAC)
+  saklanır. Google ile giriş isteğe bağlıdır (`GOOGLE_CLIENT_ID`) ve yalnızca başka cihazdan devam etmeyi
+  sağlar; Google hesabının yalnızca kimliği (`sub`) kullanılır, e-posta/ad/fotoğraf saklanmaz. Kurulum adımları
+  aşağıda "Google sign-in" bölümünde.
+- **Gizlilik:** `/gizlilik` (TR) ve `/privacy` (EN) sayfalarında KVKK aydınlatma metni **taslağı** var; yayından
+  önce hukuki kontrol ve yer tutucuların doldurulması gerekir.
 - Mimari kararlar `docs/adr/`, psikometrik ve ürün kararları `DECISIONS.md` içinde.
 
 ## Architecture
@@ -105,7 +111,7 @@ All settings are environment variables (an optional `.env` is read too).
 |---|---|---|
 | `PLACEMENT_ENVIRONMENT` | `development` | `production` refuses to start without `PLACEMENT_SECRET_KEY` |
 | `PLACEMENT_DATABASE_URL` | `sqlite:///data/placement.db` | SQLite (one node) or `postgresql+psycopg://…` (any number of replicas) |
-| `PLACEMENT_SECRET_KEY` | – | 64+ hex characters; email hashing and token signing. Same value on every replica |
+| `PLACEMENT_SECRET_KEY` | – | 64+ hex characters; identity hashing and token signing. Same value on every replica |
 | `PLACEMENT_KEY_FILE` | `data/secret.key` | Used only when no secret key is set (single node); created on first use |
 | `PLACEMENT_ADMIN_PASSWORD` | – | Enables `/admin` and `/api/admin/*`; without it they do not exist |
 | `PLACEMENT_AUTO_MIGRATE` | `false` | Run migrations at startup (development convenience) |
@@ -124,8 +130,40 @@ All settings are environment variables (an optional `.env` is read too).
 | `PLACEMENT_LISTENING_ENABLED` | `false` | Listening quota (20%); needs listening items with clips in the bank |
 | `PLACEMENT_AUDIO_DIR` | `data/audio` | Listening clips (`audio_path` in the bank is relative to it) |
 | `PLACEMENT_ITEM_BANK_DIR` | `data/item_bank` | Location of the JSON item bank |
+| `PLACEMENT_GOOGLE_CLIENT_ID` (or `GOOGLE_CLIENT_ID`) | – | Optional Google sign-in: OAuth web client id; unset hides the button |
 | `API_ORIGIN` (web) | `http://127.0.0.1:8000` | Where the web server proxies `/api/*` |
-| `PUBLIC_ORIGIN` (web) | `http://localhost:3000` | Public address, for absolute share-preview image URLs |
+| `PUBLIC_BASE_URL` (web) | `http://localhost:3000` | Public address (https in production), for absolute share-preview URLs |
+
+## Google sign-in (optional)
+
+The test needs no account and asks for no email: the browser keeps a random id, and the API stores only a keyed
+hash of it. Signing in with Google is optional and only adds one thing, continuing an unfinished test on another
+device. Only Google's account id (`sub`) is used; the email, name and picture in the token are never read or stored
+(ADR 0009). Without `GOOGLE_CLIENT_ID` the Google button does not appear.
+
+Setting it up in the [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Create or pick a project.
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding / Audience):
+   - User type **External**.
+   - App name, support email and developer contact.
+   - **App home page:** `https://<your-domain>/`; **privacy policy:** `https://<your-domain>/gizlilik` (English:
+     `/privacy`); authorised domain: `<your-domain>`.
+   - Scopes: none beyond the defaults (`openid`, `email`, `profile` are what Sign in with Google uses; the app reads
+     only the account id).
+   - Publishing status: press **Publish app** so it is **In production**. While it is *Testing*, only listed test
+     users can sign in. With only the default scopes no Google verification review is needed.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type **Web application**.
+   - **Authorised JavaScript origins:** `http://localhost:3000` (development) and `https://<your-domain>`
+     (production; the same value as `PUBLIC_BASE_URL`). No redirect URIs are needed (popup mode).
+4. Put the client id (`….apps.googleusercontent.com`; it is not a secret) in `.env` as `GOOGLE_CLIENT_ID` and
+   restart: `docker compose up -d`. The API checks the format at startup and announces the id in `/api/meta`; the
+   page loads Google's script only when the user clicks "Continue with Google".
+
+The API fetches Google's signing keys from `https://www.googleapis.com/oauth2/v3/certs` (cached), so it needs
+outbound HTTPS when Google sign-in is on. If Google cannot be reached, sign-in fails with
+`identity-provider-unavailable` and starting without signing in still works.
 
 ## HTTP API
 
@@ -134,7 +172,7 @@ OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `applica
 
 | Method | Path | |
 |---|---|---|
-| POST | `/api/test/start` | New test (201) or resume (200). 409 `resumable-session-exists` says how far an unfinished test got |
+| POST | `/api/test/start` | `{"device_id"}` or `{"google_credential"}`: new test (201) or resume (200). 409 `resumable-session-exists` says how far an unfinished test got |
 | GET | `/api/test/session/{id}` | State, served positions and the editable range; `ETag` |
 | GET | `/api/test/question/{item_id}` | A served item: stem parts, passage, shuffled options with opaque ids |
 | POST | `/api/test/answer` | Answer the current item or change one in the current part; idempotent; `If-Match` |
@@ -158,7 +196,8 @@ OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `applica
 - **Going back:** answers can be changed within the current part (10 / 10 / 8 items). Ending a part asks for
   confirmation and then locks it, because the next part is chosen from the re-estimated ability. The server enforces
   the rule, not just the UI.
-- **No repeats:** a user who retakes with the same email gets new items for 5 attempts (144-item bank).
+- **No repeats:** a user who retakes from the same browser (or Google account) gets new items for 5 attempts
+  (144-item bank).
 
 **Scoring.** The headline is the level with the highest posterior probability; a result is borderline when theta
 is within 0.30 × SE of a cut score; sub-skill bands need at least 5 items; strengths and focus areas rank skill
@@ -193,7 +232,8 @@ OK: item bank passed all checks.
   `mypy --strict` reports no issues in 45 source files; `ruff check` and `ruff format --check` are clean. They cover the engine and scoring (unchanged), the SQL repository
   (lifecycle, legacy database upgrade, racing writers, racing starts), the application services (every navigation
   and resume rule), the HTTP API (auth, no key leakage, stage confirmation, locking, idempotency, `If-Match`,
-  concurrency, expiry, rate limiting, admin, metrics, JSON logs without emails), the CLI and the frontend contract.
+  concurrency, expiry, rate limiting, admin, metrics, JSON logs without identifiers, Google ID-token checks
+  against a local RSA key), the CLI and the frontend contract.
 - **Frontend:** 35 Vitest tests (formatter, navigator rules, API client, drift-free timer, every keyboard shortcut,
   the part-end confirmation, locking, the audio player's play limit, domain bars, borderline state, the share
   flow and the verify reader's 404), `tsc` strict and type-aware ESLint.
@@ -263,7 +303,12 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
   `/metrics` only to Prometheus.
 - **Existing Streamlit data:** point `PLACEMENT_DATABASE_URL` at the old `data/placement.db` and keep
   `data/secret.key` (or set its hex value as `PLACEMENT_SECRET_KEY`); the baseline migration upgrades the file in
-  place, and returning users keep their no-repeat history.
+  place. Old records were keyed by an email hash, which no new identity can match: their data stays (admin
+  exports, calibration), but returning users start a fresh no-repeat history and old unfinished tests cannot be
+  resumed (ADR 0009).
+- **Public site:** set `PUBLIC_BASE_URL` to the https address, terminate TLS at the edge proxy (and send HSTS
+  there), and fill in the privacy notice placeholders in `frontend/src/i18n/privacy.ts` after legal review.
+  The app sets no cookies: the test token lives in `localStorage`, the admin token only in memory.
 
 ## Limitations
 
@@ -271,9 +316,11 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
   a = 1.0 and c = 0.25. Nothing has been calibrated against real responses (see `docs/EXTENSIONS.md` §d).
 - **Simulation-only evidence** for accuracy; real examinees and testlet effects will lower agreement.
 - **Precision.** 28 four-option items cannot reach 70% exact CEFR agreement even in theory (oracle 63.9%).
-- **Bank size.** New items for 5 attempts per email; from the 6th on, the oldest-seen items are reused (logged).
-- **Identity.** The email is pseudonymised (keyed hash), not verified. A test can be resumed only by the browser
-  that holds its token; starting a new test with someone else's email ends their unfinished one.
+- **Bank size.** New items for 5 attempts per user; from the 6th on, the oldest-seen items are reused (logged).
+- **Identity.** Without Google sign-in a user is a browser: clearing site data or switching browsers starts a
+  new user (new no-repeat history, no resume). Google sign-in links devices but is optional.
+- **Privacy notice** is a draft with placeholders (controller, contact, hosting, retention) and needs legal
+  review; there is no automatic deletion job yet for the retention period it will state.
 - **Rate limits** are shared through Redis, but keyed on the client address: without an edge proxy that
   overwrites `X-Forwarded-For`, every request in the compose stack looks like the Docker gateway (ADR 0007/0008).
 - **Rapid-guess thresholds** are provisional reading-time estimates; the default mode is `off`.

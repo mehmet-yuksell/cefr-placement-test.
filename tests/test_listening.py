@@ -17,7 +17,7 @@ from placement_api.app import create_app
 from placement_api.container import ConfigurationError, build_container
 from placement_api.settings import Settings
 from tests.listening_bank import build_listening_bank
-from tests.support import FakeClock
+from tests.support import FakeClock, device_id
 
 
 @pytest.fixture(scope="module")
@@ -189,7 +189,7 @@ def advance_to_listening(api, token, session):
 
 
 def test_audio_is_served_and_plays_are_limited_by_the_server(api):
-    start = api.post("/api/test/start", json={"email": "listen@example.com"}).json()
+    start = api.post("/api/test/start", json={"device_id": device_id("listen@example.com")}).json()
     token = start["token"]
     assert api.get("/api/meta").json()["listening_enabled"] is True
     session, q = advance_to_listening(api, token, start["session"])
@@ -219,7 +219,7 @@ def test_audio_is_served_and_plays_are_limited_by_the_server(api):
 
 
 def test_audio_of_items_not_yet_served_or_without_audio_is_refused(api, listening_bank):
-    start = api.post("/api/test/start", json={"email": "peek@example.com"}).json()
+    start = api.post("/api/test/start", json={"device_id": device_id("peek@example.com")}).json()
     token, session = start["token"], start["session"]
     served = {p["item_id"] for p in session["positions"]}
     unserved = next(i.id for i in listening_bank.items if i.type == "listening" and i.id not in served)
@@ -243,7 +243,7 @@ def test_audio_of_items_not_yet_served_or_without_audio_is_refused(api, listenin
 
 
 def test_a_bad_bank_path_cannot_escape_the_audio_directory(api, monkeypatch):
-    start = api.post("/api/test/start", json={"email": "escape@example.com"}).json()
+    start = api.post("/api/test/start", json={"device_id": device_id("escape@example.com")}).json()
     token = start["token"]
     session, q = advance_to_listening(api, token, start["session"])
     monkeypatch.setattr(api.container.items, "audio_path", lambda _item: "../item_bank/a1.json")
@@ -256,7 +256,7 @@ def test_a_bad_bank_path_cannot_escape_the_audio_directory(api, monkeypatch):
 def test_a_session_keeps_its_listening_quota_when_the_setting_changes(tmp_path, listening_dirs):
     on = build_container(settings_for(tmp_path, listening_dirs), clock=FakeClock())
     with TestClient(create_app(container=on)) as client:
-        start = client.post("/api/test/start", json={"email": "toggle@example.com"}).json()
+        start = client.post("/api/test/start", json={"device_id": device_id("toggle@example.com")}).json()
         session, _ = advance_to_listening(client, start["token"], start["session"])
     on.close()
     assert on.sessions.get(session["session_id"]).listening is True
@@ -264,7 +264,9 @@ def test_a_session_keeps_its_listening_quota_when_the_setting_changes(tmp_path, 
     with TestClient(create_app(container=off)) as client:
         again = client.get(f"/api/test/session/{session['session_id']}", headers=auth(start["token"]))
         assert again.status_code == 200 and again.json()["positions"] == session["positions"]
-        fresh = client.post("/api/test/start", json={"email": "toggle@example.com", "force_new": True}).json()
+        fresh = client.post(
+            "/api/test/start", json={"device_id": device_id("toggle@example.com"), "force_new": True}
+        ).json()
         assert off.sessions.get(fresh["session"]["session_id"]).listening is False
     off.close()
 
@@ -277,7 +279,7 @@ def test_samples_are_tones_of_the_documented_length():
 
 
 def test_audio_passage_transcripts_are_never_sent_with_the_question(api, listening_bank):
-    start = api.post("/api/test/start", json={"email": "transcript@example.com"}).json()
+    start = api.post("/api/test/start", json={"device_id": device_id("transcript@example.com")}).json()
     token, session = start["token"], start["session"]
     while True:
         q = api.get(f"/api/test/question/{session['current_item_id']}", headers=auth(token)).json()
