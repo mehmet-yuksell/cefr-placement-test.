@@ -417,3 +417,16 @@ lock, or needing an external network service, paid API or new outside service, s
   never reached the API; it now forwards DELETE too, and the e2e test revokes a share and expects 404 from the public
   page. `metadataBase` comes from `PUBLIC_ORIGIN` (compose default `http://localhost:3000`), without which preview
   images would point at localhost. The share panel got its own heading; it had duplicated "Share your result".
+
+## Phase 8: final verification
+
+- `docker compose up --build` brings up db, redis, migrate (to `0005_shares`), api and web, all health-gated;
+  `/readyz` reports `rate_limiter: redis`, and the e2e run writes its windows to Redis. `tools/e2e_smoke.py` passes
+  against the stack.
+- The 8 PostgreSQL repository tests, skipped since the start of this work, were run against the compose PostgreSQL
+  (a separate `placement_test` database, port published only for the run and removed afterwards). They first failed:
+  the test helper `reset_postgres` listed tables by hand and did not drop the `shares` table added in Phase 4. It now
+  drops whatever the schema metadata defines. With `PLACEMENT_TEST_DATABASE_URL` set, all 266 tests pass.
+  (The brief named `PLACEMENT_DATABASE_URL`; the tests read `PLACEMENT_TEST_DATABASE_URL` so a test run can never
+  point at the application's own database, whose tables the reset drops.)
+- README updated (Turkish summary, configuration, endpoints, test counts, limitations) and ADR 0008 added.

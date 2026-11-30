@@ -12,3 +12,4 @@ Records are immutable once accepted; a later record supersedes an earlier one in
 | [0005](0005-web-frontend.md) | Next.js frontend, same-origin proxy, generated strings and API types | Accepted |
 | [0006](0006-streamlit-removal-and-test-migration.md) | Remove Streamlit; migrate every guarantee of its tests; prove equivalence | Accepted |
 | [0007](0007-deployment-and-scaling.md) | Non-root images, migrations as a release step, stateless horizontal scaling | Accepted |
+| [0008](0008-redis-rate-limiting-and-share-tokens.md) | Redis for shared rate limits; signed, revocable share ids | Accepted |

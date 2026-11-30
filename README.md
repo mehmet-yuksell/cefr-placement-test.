@@ -7,12 +7,29 @@ result card in Turkish (default) or English, downloadable as PDF or Markdown.
 > This is a CEFR-aligned estimate, not an official certification. All item parameters are provisional expert
 > estimates until they are calibrated with real response data. All 144 items are original.
 
+## Türkçe özet
+
+İngilizce seviyenizi (A1–C2) yaklaşık 15 dakikada tahmin eden, yanıtlara göre uyarlanan bir web testi. Sonuç resmî bir
+sertifika değil, CEFR ile hizalanmış bir tahmindir.
+
+- **Çalıştırma:** `docker compose up --build`, ardından http://localhost:3000. Yığın: PostgreSQL, Redis, göç işi, API
+  (FastAPI) ve web (Next.js).
+- **Ne ölçülür:** dilbilgisi, kelime ve okuma. Dinleme modülü altyapısı hazır ama varsayılan olarak kapalı
+  (`PLACEMENT_LISTENING_ENABLED`); gerçek ses kayıtları ve dinleme soruları henüz yok.
+- **Sınav ekranı:** bölüm içinde geri dönüp cevap değiştirme, bölüm sonunda onay ve kilit, soru gezgini, klavye
+  kısayolları (`1–4`/`A–D` seç, `5` emin değilim, `Enter` ileri, `Backspace` veya `Shift+←` geri).
+- **Sonuç:** seviye ve olasılıklar (sınırda durumu dahil), "İngilizce DNA'nız" alan çubukları, en sık 3 hata ve
+  nedenleri, çalışma planı, PDF/Markdown, isteğe bağlı ve geri alınabilir paylaşım bağlantısı
+  (`/verify/...`, kimlik doğrulaması yapılmadığını açıkça belirtir).
+- **Hızlı tahmin tespiti:** `PLACEMENT_RAPID_GUESS_MODE=off|flag|exclude` (varsayılan `off`: puanlar değişmez).
+- Mimari kararlar `docs/adr/`, psikometrik ve ürün kararları `DECISIONS.md` içinde.
+
 ## Architecture
 
 ```
  browser ──► web (Next.js, :3000) ──/api/*──► api (FastAPI, :8000, N replicas) ──► PostgreSQL / SQLite
-              same-origin proxy                stateless: every request rebuilds
-              UI, i18n, timer                  the test from the stored answers
+              same-origin proxy                stateless: every request rebuilds   └─► Redis (rate limits)
+              UI, i18n, timer, /verify         the test from the stored answers
 ```
 
 | Layer | Where | Depends on |
@@ -25,7 +42,8 @@ result card in Turkish (default) or English, downloadable as PDF or Markdown.
 
 Design decisions are recorded as ADRs in [docs/adr](docs/adr/README.md): layering and stateless replay (0001),
 persistence and optimistic locking (0002), API contract and tokens (0003), observability (0004), frontend (0005),
-removal of Streamlit and how its tests were migrated (0006), deployment and scaling (0007). Psychometric judgement
+removal of Streamlit and how its tests were migrated (0006), deployment and scaling (0007), Redis rate limiting and
+signed share ids (0008). Psychometric judgement
 calls stay in [DECISIONS.md](DECISIONS.md).
 
 ## Quick start (Docker, one command)
@@ -101,8 +119,13 @@ All settings are environment variables (an optional `.env` is read too).
 | `PLACEMENT_METRICS_ENABLED` | `true` | Prometheus endpoint `/metrics` |
 | `PLACEMENT_SEED` | – | Fixed base seed (attempt n uses base + n); for reproducible runs only |
 | `PLACEMENT_ALLOW_FIXED_MODE` | `false` | Allows the non-adaptive fixed form (`mode: "fixed"`) |
+| `PLACEMENT_REDIS_URL` | – | Shared rate-limit windows for all replicas; memory fallback if Redis is down |
+| `PLACEMENT_RAPID_GUESS_MODE` | `off` | `flag` warns about rapid guessing, `exclude` also drops rapid answers from the score |
+| `PLACEMENT_LISTENING_ENABLED` | `false` | Listening quota (20%); needs listening items with clips in the bank |
+| `PLACEMENT_AUDIO_DIR` | `data/audio` | Listening clips (`audio_path` in the bank is relative to it) |
 | `PLACEMENT_ITEM_BANK_DIR` | `data/item_bank` | Location of the JSON item bank |
 | `API_ORIGIN` (web) | `http://127.0.0.1:8000` | Where the web server proxies `/api/*` |
+| `PUBLIC_ORIGIN` (web) | `http://localhost:3000` | Public address, for absolute share-preview image URLs |
 
 ## HTTP API
 
@@ -118,6 +141,9 @@ OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `applica
 | POST | `/api/test/finish` | Close (`{"abandon": true}` stops early) |
 | GET | `/api/test/result/{id}` · `/pdf` · `/markdown` | Result and card (`?lang=tr|en`) |
 | POST / GET | `/api/admin/login` · `/sessions` · `/exposure` · `/export/{sessions,responses}.csv` | Operator surface |
+| GET | `/api/test/audio/{item_id}` | The recording of a served listening item (session token) |
+| POST / DELETE | `/api/results/{id}/share` | Publish (needs `{"consent": true}`) or revoke a public link |
+| GET | `/api/verify/{share_id}` | Public summary of a shared result (404 when forged, unknown or revoked) |
 | GET | `/healthz` · `/readyz` · `/metrics` · `/api/meta` | Liveness, readiness, Prometheus, public config |
 
 ## How the test works
@@ -146,13 +172,13 @@ assumptions, not real-world validity**.
 ### Gate 1: item bank validation (`python tools/validate_bank.py`)
 
 ```
-level      cloze   error_id    reading  lexical_p  total
-A1             7          6          5          6     24
-A2             7          6          5          6     24
-B1             7          5          8          4     24
-B2             7          5          8          4     24
-C1             7          7          5          5     24
-C2             7          6          5          6     24
+level      cloze   error_id    reading  lexical_p  listening  total
+A1             7          6          5          6          0     24
+A2             7          6          5          6          0     24
+B1             7          5          8          4          0     24
+B2             7          5          8          4          0     24
+C1             7          7          5          5          0     24
+C2             7          6          5          6          0     24
 total  144 items, 14 passages
 domains: grammar=56, reading=36, vocabulary=52
 key is strictly longest option in 24% of items, shortest in 23%
@@ -162,16 +188,23 @@ OK: item bank passed all checks.
 
 ### Gate 2: tests
 
-- **Python:** 198 tests (190 run on SQLite; 8 more run against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set,
-  and passed against PostgreSQL 16 here), 95% line coverage of `placement` and `placement_api`; `mypy --strict`
-  reports no issues in 42 source files. They cover the engine and scoring (unchanged), the SQL repository
+- **Python:** 266 tests (258 on SQLite; 8 more against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set; all 266
+  passed against the compose PostgreSQL 16 here), 97% line coverage of `placement` and `placement_api`;
+  `mypy --strict` reports no issues in 45 source files; `ruff check` and `ruff format --check` are clean. They cover the engine and scoring (unchanged), the SQL repository
   (lifecycle, legacy database upgrade, racing writers, racing starts), the application services (every navigation
   and resume rule), the HTTP API (auth, no key leakage, stage confirmation, locking, idempotency, `If-Match`,
   concurrency, expiry, rate limiting, admin, metrics, JSON logs without emails), the CLI and the frontend contract.
-- **Frontend:** 18 Vitest tests (formatter, navigator rules, API client retries and errors, drift-free timer, the
-  test screen's confirmation, locking and back-and-change flows), `tsc` strict and type-aware ESLint.
+- **Frontend:** 35 Vitest tests (formatter, navigator rules, API client, drift-free timer, every keyboard shortcut,
+  the part-end confirmation, locking, the audio player's play limit, domain bars, borderline state, the share
+  flow and the verify reader's 404), `tsc` strict and type-aware ESLint.
 - **End to end:** `tools/e2e_smoke.py` passed against `next start` + `placement-api` on SQLite and against
-  `docker compose` on PostgreSQL, also with the API scaled to 3 replicas. Screenshots: `docs/screenshots/web/`.
+  `docker compose` on PostgreSQL and Redis, also with the API scaled to 3 replicas. It covers keyboard input, a
+  375 px test screen, and share -> verify page -> OpenGraph image -> revoke -> 404. Screenshots:
+  `docs/screenshots/web/`.
+- **Rapid-guess study** (`python tools/simulate.py --n 2000 --seed 42 --rapid-guess-study`, simulated times):
+  for examinees who rapid-guess 40% of items, `exclude` raises exact agreement from 24.1% to 51.7% and removes
+  a -1.11 logit bias; engaged examinees are almost unaffected (60.5% -> 60.1%). See
+  `docs/simulation_rapid_guess.txt`.
 
 ### Gate 3: simulation (`python tools/simulate.py --n 2000 --seed 42`)
 
@@ -241,8 +274,13 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
 - **Bank size.** New items for 5 attempts per email; from the 6th on, the oldest-seen items are reused (logged).
 - **Identity.** The email is pseudonymised (keyed hash), not verified. A test can be resumed only by the browser
   that holds its token; starting a new test with someone else's email ends their unfinished one.
-- **Rate limits** are per process; a global limit belongs in the gateway.
-- **Not measured:** listening, speaking and writing.
+- **Rate limits** are shared through Redis, but keyed on the client address: without an edge proxy that
+  overwrites `X-Forwarded-For`, every request in the compose stack looks like the Docker gateway (ADR 0007/0008).
+- **Rapid-guess thresholds** are provisional reading-time estimates; the default mode is `off`.
+- **Listening:** the infrastructure is in place (off by default), but there are no real recordings or listening
+  items; the two sample clips are synthetic tones for tests. Plays are counted per item, so the items of one audio
+  passage each get two plays, and the server trusts the play count the client reports.
+- **Not measured:** speaking and writing.
 
 ## Repository layout
 

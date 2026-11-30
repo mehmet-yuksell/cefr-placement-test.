@@ -30,6 +30,12 @@ def postgres_url() -> str | None:
 
 
 def reset_postgres(engine: Engine) -> None:
-    """Drop everything the migrations create so each test starts from an empty database."""
+    """Drop everything the migrations create so each test starts from an empty database.
+
+    The table list comes from the schema metadata, so a table added by a new migration is dropped too.
+    """
+    from placement.adapters.sql import metadata
+
+    metadata.drop_all(engine)
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS responses, item_exposure, sessions, alembic_version CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
