@@ -50,13 +50,15 @@ class Settings(BaseSettings):
     # 0 ignores the header; 1 means "the address the nearest proxy saw", and so on.
     proxy_hops: int = Field(default=0, ge=0, le=5)
     rate_limit_per_minute: int = Field(default=30, ge=0)
+    # Shared rate-limit windows for all replicas (redis://host:6379/0). Unset: per-process memory.
+    redis_url: SecretStr | None = None
     metrics_enabled: bool = True
 
     # Logging.
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_json: bool = True
 
-    @field_validator("admin_password", "secret_key")
+    @field_validator("admin_password", "secret_key", "redis_url")
     @classmethod
     def _empty_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value is not None and value.get_secret_value() else None

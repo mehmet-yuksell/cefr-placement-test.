@@ -21,7 +21,7 @@ from placement.services import (
     TestSettings,
 )
 from placement_api.metrics import PrometheusTelemetry
-from placement_api.ratelimit import SlidingWindowLimiter
+from placement_api.ratelimit import RateLimiter, build_limiter
 from placement_api.settings import Settings
 
 
@@ -34,7 +34,7 @@ class Container:
     tests: TestService
     admin: AdminService
     telemetry: PrometheusTelemetry
-    limiter: SlidingWindowLimiter
+    limiter: RateLimiter
 
     def close(self) -> None:
         self.engine.dispose()
@@ -86,5 +86,8 @@ def build_container(
         tests,
         admin,
         telemetry,
-        SlidingWindowLimiter(limit=settings.rate_limit_per_minute),
+        build_limiter(
+            limit=settings.rate_limit_per_minute,
+            redis_url=settings.redis_url.get_secret_value() if settings.redis_url else None,
+        ),
     )

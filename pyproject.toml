@@ -19,6 +19,7 @@ dependencies = [
     "pyjwt>=2.10,<3",
     "structlog>=25",
     "prometheus-client>=0.21",
+    "redis>=5.2",
     "fpdf2>=2.7",
 ]
 
@@ -30,6 +31,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.15",
     "pypdf>=4",
+    "fakeredis[lua]>=2.26",
 ]
 
 [project.scripts]

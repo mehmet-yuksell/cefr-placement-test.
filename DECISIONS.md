@@ -226,3 +226,25 @@ unchanged, `simulate.py --n 2000 --seed 42` output identical), listed in `.git-b
 
 **Stop rules.** Changing the default behaviour of 3PL/EAP, the cut scores or the `409 stage-confirmation-required`
 lock, or needing an external network service, paid API or new outside service, stops the work for a question.
+
+## Phase 1: Redis rate limiting
+
+- `RateLimiter` protocol in `placement_api/ratelimit.py` with two implementations: the existing in-memory
+  `SlidingWindowLimiter` and `RedisSlidingWindowLimiter`, chosen when `PLACEMENT_REDIS_URL` is set. Redis keeps one
+  sorted set per key; a Lua script prunes, counts and adds in one atomic step, so replicas cannot both take the last
+  slot. Time comes from the Redis server (`TIME`), so replicas with skewed clocks share one time line; tests inject a
+  clock. Keys expire with the window (`PEXPIRE`). Verified against `fakeredis` and against a real Redis 7 container
+  (three limiter instances, one shared window).
+- Failure handling: any `RedisError` falls back to the in-memory limiter for 30 s, then Redis is tried again. One
+  WARNING per outage (`rate_limit_redis_unavailable`) and one INFO on recovery. Client retries are disabled
+  (`Retry(NoBackoff(), 0)`, 0.25 s timeouts): redis-py's default backoff made a single failed call take 7.2 s,
+  which would have stalled requests during an outage. `/readyz` reports the limiter backend for information only;
+  a Redis outage never makes the API unready or returns 500.
+- Compose: `redis:7-alpine`, health-checked, not published, no persistence, 64 MB with `volatile-ttl` eviction
+  (the data is disposable windows). The API waits for it to be healthy.
+- *Not cached in Redis:* sessions and the item bank. Caching sessions would reintroduce shared mutable state that
+  ADR 0001 (stateless replay from the database) and ADR 0002 (optimistic locking on the row version) are designed
+  to avoid, and the bank is already loaded once per process. Alternative rejected: a write-through session cache,
+  for that reason and because replay costs about 3 ms.
+- ADR 0007's caveat still holds: the limiter keys on the client address, which is trustworthy only behind an edge
+  proxy that overwrites `X-Forwarded-For`. A shared limiter removes the `replicas x limit` multiplication, not that.

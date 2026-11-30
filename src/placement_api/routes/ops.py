@@ -36,7 +36,9 @@ def readyz(container: ContainerDep) -> JSONResponse:
         checks["database"] = "unreachable"
     bank = container.items.bank
     checks["item_bank"] = f"ok ({len(bank)} items)" if len(bank) > 0 else "empty"
-    ready = all(v.startswith("ok") for v in checks.values())
+    ready = all(checks[name].startswith("ok") for name in ("database", "item_bank"))
+    # Informational only: the limiter falls back to memory, so Redis never makes the API unready.
+    checks["rate_limiter"] = container.limiter.backend
     out = ReadinessResponse(status="ready" if ready else "not_ready", checks=checks)
     return JSONResponse(out.model_dump(), status_code=200 if ready else 503)
 

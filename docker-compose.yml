@@ -13,6 +13,8 @@ x-api-env: &api-env
   PLACEMENT_LOG_JSON: "true"
   # The web container is the only client of the API and appends one X-Forwarded-For hop.
   PLACEMENT_PROXY_HOPS: "1"
+  # Rate-limit windows shared by all API replicas (falls back to memory if Redis is down).
+  PLACEMENT_REDIS_URL: redis://redis:6379/0
 
 services:
   db:
@@ -25,6 +27,17 @@ services:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U placement -d placement"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # Rate-limit windows only: nothing durable, so no persistence and a bounded memory budget.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -46,6 +59,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2).status == 200 else 1)"]
       interval: 10s
