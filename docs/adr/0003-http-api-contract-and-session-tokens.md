@@ -1,6 +1,6 @@
 # 0003. HTTP API contract, problem details and session tokens
 
-- Status: Accepted
+- Status: Accepted; the stage confirmation and locked parts are superseded by ADR 0010
 - Date: 2026-11-05
 
 ## Context

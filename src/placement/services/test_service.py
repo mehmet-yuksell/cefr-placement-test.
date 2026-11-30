@@ -3,11 +3,21 @@
 Statelessness
 -------------
 Nothing about a test is kept in process memory between requests. Every call
-rebuilds the engine state from the stored answers with :func:`engine.replay`
-(deterministic given the seed, the user's earlier exposure and the answers;
-about 3 ms for a full test), applies the change and writes it with an
-optimistic version check. Any replica can therefore serve any request, and a
-crash between two requests loses nothing that was acknowledged.
+rebuilds the engine state from the stored answers with
+:func:`engine.replay_stages` (deterministic given the seed, the user's earlier
+exposure and the answers; a few ms for a full test), applies the change and
+writes it with an optimistic version check. Any replica can therefore serve any
+request, and a crash between two requests loses nothing that was acknowledged.
+
+Navigation
+----------
+Nothing is locked. The open part (stage) is selected in full, so its questions
+can be answered in any order and skipped; when its last missing answer arrives
+the part routes the test (theta is estimated and the next part is selected)
+and the next part opens. Every answer, in any part, can be changed until the
+test is finished. A part routes the test once, with the answers it had at that
+moment (stored as ``routed_correct``), so later changes never change which
+items were shown; the score always uses the current answers.
 
 The psychometric logic (item selection, 3PL/EAP scoring, stage boundaries,
 cut scores) lives unchanged in :mod:`placement.engine` and
@@ -41,7 +51,6 @@ from placement.errors import (
     SessionExpiredError,
     SessionNotFoundError,
     SessionUnrecoverableError,
-    StageConfirmationRequiredError,
 )
 from placement.models import Item, Result, SessionMode, SessionStatus
 from placement.report import ErrorCard, ResultCard, build_card, top_error_cards
@@ -56,6 +65,7 @@ from placement.scoring import (
     EffortSummary,
     InsufficientDataError,
     RapidGuessMode,
+    ScoredResponse,
     effort_summary,
     is_rapid_guess,
     score_with_effort,
@@ -110,42 +120,71 @@ class ServedPosition:
 
 @dataclass(frozen=True)
 class SessionSnapshot:
-    """A session rebuilt from storage, plus what the test-taker may do next."""
+    """A session rebuilt from storage, plus what the test-taker may do next.
+
+    ``state.selected`` holds every served item: the closed parts and the whole open part. ``state.answers``
+    covers the closed parts only (with their routing correctness); ``answers`` holds every stored answer,
+    in position order, and may have gaps in the open part.
+    """
 
     record: SessionRecord
     state: TestState
     answers: tuple[AnswerRecord, ...]
-    current_item_id: str | None
-    editable: range
     time_spent_s: float
     idle_expires_at: datetime
     stage_completed: int | None = None
 
     @property
+    def by_position(self) -> dict[int, AnswerRecord]:
+        return {a.position: a for a in self.answers}
+
+    @property
     def answered(self) -> int:
-        return len(self.state.answers)
+        return len(self.answers)
+
+    @property
+    def in_progress(self) -> bool:
+        return self.record.status == "in_progress"
 
     @property
     def finished(self) -> bool:
-        return self.record.status != "in_progress" or self.state.finished
+        return not self.in_progress
+
+    @property
+    def ready_to_finish(self) -> bool:
+        """Every part is open and every served item answered: the test can be finished (answers stay editable)."""
+        return self.in_progress and self.state.finished and self.answered == len(self.state.selected)
 
     @property
     def current_stage(self) -> int:
-        return engine.stage_of(self.state, min(self.answered, self.state.length - 1))
+        return engine.stage_of(self.state, min(len(self.state.answers), self.state.length - 1))
+
+    @property
+    def current_position(self) -> int | None:
+        """The first unanswered served position (where the test continues), or None."""
+        if not self.in_progress:
+            return None
+        answered = self.by_position
+        return next((pos for pos in range(len(self.state.selected)) if pos not in answered), None)
+
+    @property
+    def current_item_id(self) -> str | None:
+        pos = self.current_position
+        return None if pos is None else self.state.selected[pos]
 
     @property
     def served(self) -> tuple[ServedPosition, ...]:
-        """Every item shown so far, including the one on screen now."""
-        limit = self.answered + (1 if self.current_item_id is not None else 0)
+        """Every item served so far: the closed parts and the whole open part."""
+        answered = self.by_position
         return tuple(
             ServedPosition(
                 position=pos,
-                item_id=self.state.selected[pos],
+                item_id=item_id,
                 stage=engine.stage_of(self.state, pos),
-                answered=pos < self.answered,
-                editable=pos in self.editable,
+                answered=pos in answered,
+                editable=self.in_progress,
             )
-            for pos in range(limit)
+            for pos, item_id in enumerate(self.state.selected)
         )
 
 
@@ -307,11 +346,8 @@ class TestService:
         return StartOutcome(self._load(record), issued, resumed=False)
 
     def snapshot(self, record: SessionRecord) -> SessionSnapshot:
-        """Current state of the session (finishing it if the engine has nothing left to ask)."""
-        snapshot = self._load(record)
-        if record.status == "in_progress" and snapshot.state.finished:
-            return self._finish(snapshot, abandoned=False)
-        return snapshot
+        """Current state of the session."""
+        return self._load(record)
 
     def question(self, record: SessionRecord, item_id: str) -> QuestionView:
         """An item that has been served in this session (never one not yet reached)."""
@@ -321,7 +357,7 @@ class TestService:
             raise PermissionDeniedError(f"item {item_id} has not been served in this session")
         pos = served[item_id]
         item = self._items.get(item_id)
-        answered = snapshot.answers[pos.position] if pos.answered else None
+        answered = snapshot.by_position.get(pos.position)
         seed = record.seed
         has_audio = self._items.audio_path(item) is not None
         return QuestionView(
@@ -378,14 +414,14 @@ class TestService:
         item_id: str,
         option_id: str,
         response_time_ms: int,
-        confirm_stage_end: bool = False,
         expected_version: int | None = None,
         play_count: int | None = None,
     ) -> SessionSnapshot:
-        """Answer the current item, or change an answer in the current stage.
+        """Answer any served item, in any order, or change any stored answer.
 
-        ``play_count`` is how often the item's clip was played (listening only); more than
-        MAX_AUDIO_PLAYS is refused, whatever the player allowed.
+        Answering the last unanswered item of the open part routes the test and opens the next part
+        (``stage_completed`` is then set on the returned snapshot). ``play_count`` is how often the item's
+        clip was played (listening only); more than MAX_AUDIO_PLAYS is refused, whatever the player allowed.
 
         Idempotent: repeating a request whose answer is already stored returns
         the current snapshot without writing anything (safe client retries).
@@ -394,11 +430,8 @@ class TestService:
         item = self._items.get(item_id)
         chosen = resolve_option(item, record.seed, option_id)
         plays = self._check_plays(item, play_count)
-        frontier = snapshot.answered
-        if position < frontier and (snapshot.answers[position].item_id, snapshot.answers[position].chosen_option) == (
-            item_id,
-            chosen,
-        ):
+        stored = snapshot.by_position.get(position)
+        if stored is not None and (stored.item_id, stored.chosen_option) == (item_id, chosen):
             return snapshot  # duplicate delivery of an already applied request
         if record.status != "in_progress":
             raise SessionClosedError(f"session is {record.status}", extensions={"status": record.status})
@@ -406,27 +439,18 @@ class TestService:
             raise PreconditionFailedError(
                 "the session changed since it was read", extensions={"current_version": record.version}
             )
+        served = snapshot.state.selected
+        if position >= len(served):
+            raise InvalidStageTransitionError(f"position {position} has not been reached yet")
+        if served[position] != item_id:
+            raise InvalidStageTransitionError(f"{item_id} was not served at position {position}")
         seconds = min(max(response_time_ms / 1000, 0.0), MAX_RESPONSE_TIME_S)
         now = self._clock.now()
-        structlog.contextvars.bind_contextvars(
-            stage=engine.stage_of(snapshot.state, min(position, record.test_length - 1))
-        )
+        stage = engine.stage_of(snapshot.state, position)
+        structlog.contextvars.bind_contextvars(stage=stage)
 
-        if position == frontier:
-            if snapshot.current_item_id != item_id:
-                raise InvalidStageTransitionError(f"{item_id} is not the current item")
-            ends_stage = (position + 1) in snapshot.state.stage_ends
-            stage = engine.stage_of(snapshot.state, position)
-            if ends_stage and not confirm_stage_end:
-                raise StageConfirmationRequiredError(
-                    "answering this item ends the current part and locks its answers",
-                    extensions={
-                        "stage": stage,
-                        "first_position": engine.stage_start(snapshot.state, position),
-                        "last_position": position,
-                        "ends_test": position + 1 == snapshot.state.length,
-                    },
-                )
+        if stored is None:
+            closes = engine.stage_closed(snapshot.state, {*snapshot.by_position, position})
             updated = self._sessions.add_answer(
                 record.session_id,
                 record.version,
@@ -442,18 +466,12 @@ class TestService:
                     answered_at=now,
                     play_count=plays,
                 ),
+                closes_stage=closes,
             )
             self._telemetry.answer_recorded(item_id=item_id, changed=False)
-            log.info("answer_recorded", position=position)
-            after = self._load(updated)
-            completed = stage if ends_stage else None
-        elif position < frontier:
-            if snapshot.answers[position].item_id != item_id:
-                raise InvalidStageTransitionError(f"{item_id} was not served at position {position}")
-            if position not in snapshot.editable:
-                raise InvalidStageTransitionError(
-                    "this answer is locked: its part has ended", extensions={"position": position}
-                )
+            log.info("answer_recorded", position=position, closes_stage=closes)
+            completed = stage if closes else None
+        else:
             updated = self._sessions.change_answer(
                 record.session_id,
                 record.version,
@@ -467,23 +485,17 @@ class TestService:
             )
             self._telemetry.answer_recorded(item_id=item_id, changed=True)
             log.info("answer_changed", position=position)
-            after = self._load(updated)
             completed = None
-        else:
-            raise InvalidStageTransitionError(f"position {position} has not been reached yet")
-
-        if after.state.finished:
-            return self._finish(after, abandoned=False)
-        return _with_stage(after, completed)
+        return _with_stage(self._load(updated), completed)
 
     def finish(self, record: SessionRecord, *, abandon: bool) -> SessionSnapshot:
         """Close the session. Finishing an already closed session is a no-op."""
         snapshot = self._load(record)
         if record.status != "in_progress":
             return snapshot
-        if not abandon and not snapshot.state.finished:
+        if not abandon and not snapshot.ready_to_finish:
             raise InvalidStageTransitionError(
-                "the test is not finished yet; pass abandon=true to stop early",
+                "not every question is answered yet; pass abandon=true to stop early",
                 extensions={"answered": snapshot.answered, "length": record.test_length},
             )
         return self._finish(snapshot, abandoned=abandon)
@@ -566,13 +578,12 @@ class TestService:
             pass  # another request changed or closed it first; the next read sees its outcome
 
     def _load(self, record: SessionRecord, *, allow_unrecoverable: bool = False) -> SessionSnapshot:
-        answers = tuple(self._sessions.answers(record.session_id))
-        bank = self._items.bank
+        answers = tuple(sorted(self._sessions.answers(record.session_id), key=lambda a: a.position))
         state: TestState | None = None
         if all(self._items.contains(a.item_id) for a in answers):
-            state = engine.replay(
-                bank,
-                [(a.item_id, self._items.get(a.item_id).is_correct(a.chosen_option)) for a in answers],
+            state = engine.replay_stages(
+                self._items.bank,
+                {a.position: (a.item_id, self._routing_correct(a)) for a in answers},
                 seed=record.seed,
                 mode=record.mode,
                 length=record.test_length,
@@ -583,19 +594,23 @@ class TestService:
             if not allow_unrecoverable:
                 raise SessionUnrecoverableError("the stored answers no longer match the item bank")
             state = _unreplayable_state(record, answers, self._items)
-        current: Item | None = None
-        if record.status == "in_progress" and not state.finished:
-            current = engine.current_item(state, bank)
-        editable = engine.editable_range(state) if record.status == "in_progress" else range(0)
         return SessionSnapshot(
             record=record,
             state=state,
             answers=answers,
-            current_item_id=current.id if current is not None else None,
-            editable=editable,
             time_spent_s=round(sum(a.response_time_s for a in answers), 2),
             idle_expires_at=record.last_activity_at + self._settings.session_idle_ttl,
         )
+
+    def _routing_correct(self, answer: AnswerRecord) -> bool:
+        """The correctness that routes the test: frozen when the answer's part ended, else the current one."""
+        if answer.routed_correct is not None:
+            return answer.routed_correct
+        return self._items.get(answer.item_id).is_correct(answer.chosen_option)
+
+    def _scored_answers(self, snapshot: SessionSnapshot) -> list[tuple[Item, AnswerRecord]]:
+        """Every stored answer whose item still exists, in position order (what the score is computed from)."""
+        return [(self._items.get(a.item_id), a) for a in snapshot.answers if self._items.contains(a.item_id)]
 
     def _check_plays(self, item: Item, play_count: int | None) -> int | None:
         has_audio = self._items.audio_path(item) is not None
@@ -613,19 +628,20 @@ class TestService:
 
     def _rapid_markers(self, snapshot: SessionSnapshot) -> list[bool | None]:
         """Per scored answer: a rapid guess on its first view, not one, or unknown (None)."""
-        by_item = {a.item_id: a for a in snapshot.answers}
         markers: list[bool | None] = []
-        for item_id in snapshot.state.selected[: len(snapshot.state.answers)]:
-            stored = by_item.get(item_id)
-            first = stored.first_response_time_s if stored is not None else None
-            markers.append(None if first is None else is_rapid_guess(self._items.get(item_id).type, first))
+        for item, stored in self._scored_answers(snapshot):
+            first = stored.first_response_time_s
+            markers.append(None if first is None else is_rapid_guess(item.type, first))
         return markers
 
     def _score(self, snapshot: SessionSnapshot, *, complete: bool) -> tuple[Result | None, EffortSummary]:
-        """Score with the configured effort moderation (``off`` is exactly the plain 3PL/EAP score)."""
+        """Score the current answers with the configured effort moderation (``off``: the plain 3PL/EAP score)."""
         mode = self._settings.rapid_guess_mode
         markers = self._rapid_markers(snapshot)
-        responses = engine.scored_responses(snapshot.state, self._items.bank)
+        responses: list[ScoredResponse] = [
+            engine.scored_response(item, item.is_correct(stored.chosen_option))
+            for item, stored in self._scored_answers(snapshot)
+        ]
         try:
             return score_with_effort(responses, markers, mode=mode, complete=complete)
         except InsufficientDataError:
@@ -662,8 +678,6 @@ def _with_stage(snapshot: SessionSnapshot, stage_completed: int | None) -> Sessi
         record=snapshot.record,
         state=snapshot.state,
         answers=snapshot.answers,
-        current_item_id=snapshot.current_item_id,
-        editable=snapshot.editable,
         time_spent_s=snapshot.time_spent_s,
         idle_expires_at=snapshot.idle_expires_at,
         stage_completed=stage_completed,

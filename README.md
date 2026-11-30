@@ -16,7 +16,8 @@ sertifika değil, CEFR ile hizalanmış bir tahmindir.
   (FastAPI) ve web (Next.js).
 - **Ne ölçülür:** dilbilgisi, kelime ve okuma. Dinleme modülü altyapısı hazır ama varsayılan olarak kapalı
   (`PLACEMENT_LISTENING_ENABLED`); gerçek ses kayıtları ve dinleme soruları henüz yok.
-- **Sınav ekranı:** bölüm içinde geri dönüp cevap değiştirme, bölüm sonunda onay ve kilit, soru gezgini, klavye
+- **Sınav ekranı:** kilit yok; açılmış her soruya istenen zaman gidilip cevap değiştirilebilir, soru atlanabilir.
+  Bir bölümün bütün soruları cevaplanınca sonraki bölüm açılır (ADR 0010). Soru gezgini, klavye
   kısayolları (`1–4`/`A–D` seç, `5` emin değilim, `Enter` ileri, `Backspace` veya `Shift+←` geri).
 - **Sonuç:** seviye ve olasılıklar (sınırda durumu dahil), "İngilizce DNA'nız" alan çubukları, en sık 3 hata ve
   nedenleri, çalışma planı, PDF/Markdown, isteğe bağlı ve geri alınabilir paylaşım bağlantısı
@@ -49,7 +50,8 @@ sertifika değil, CEFR ile hizalanmış bir tahmindir.
 Design decisions are recorded as ADRs in [docs/adr](docs/adr/README.md): layering and stateless replay (0001),
 persistence and optimistic locking (0002), API contract and tokens (0003), observability (0004), frontend (0005),
 removal of Streamlit and how its tests were migrated (0006), deployment and scaling (0007), Redis rate limiting and
-signed share ids (0008). Psychometric judgement
+signed share ids (0008), no email and optional Google sign-in (0009), free navigation with frozen routing (0010).
+Psychometric judgement
 calls stay in [DECISIONS.md](DECISIONS.md).
 
 ## Quick start (Docker, one command)
@@ -168,15 +170,15 @@ outbound HTTPS when Google sign-in is on. If Google cannot be reached, sign-in f
 ## HTTP API
 
 OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `application/problem+json` with a stable
-`code` (for example `stage-confirmation-required`, `session-expired`, `concurrent-modification`).
+`code` (for example `invalid-stage-transition`, `session-expired`, `concurrent-modification`).
 
 | Method | Path | |
 |---|---|---|
 | POST | `/api/test/start` | `{"device_id"}` or `{"google_credential"}`: new test (201) or resume (200). 409 `resumable-session-exists` says how far an unfinished test got |
 | GET | `/api/test/session/{id}` | State, served positions and the editable range; `ETag` |
 | GET | `/api/test/question/{item_id}` | A served item: stem parts, passage, shuffled options with opaque ids |
-| POST | `/api/test/answer` | Answer the current item or change one in the current part; idempotent; `If-Match` |
-| POST | `/api/test/finish` | Close (`{"abandon": true}` stops early) |
+| POST | `/api/test/answer` | Answer any served item in any order, or change any answer; idempotent; `If-Match` |
+| POST | `/api/test/finish` | Close once every question is answered (`ready_to_finish`); `{"abandon": true}` stops early |
 | GET | `/api/test/result/{id}` · `/pdf` · `/markdown` | Result and card (`?lang=tr|en`) |
 | POST / GET | `/api/admin/login` · `/sessions` · `/exposure` · `/export/{sessions,responses}.csv` | Operator surface |
 | GET | `/api/test/audio/{item_id}` | The recording of a served listening item (session token) |
@@ -193,9 +195,10 @@ OpenAPI: `/api/openapi.json`, interactive docs: `/api/docs`. Errors are `applica
 - **Content balance:** each position first picks the slot kind (type/domain) furthest behind its quota. When the
   preferred choice is impossible the engine relaxes in a fixed, logged order: band fallback → other kind →
   oldest-seen repeat.
-- **Going back:** answers can be changed within the current part (10 / 10 / 8 items). Ending a part asks for
-  confirmation and then locks it, because the next part is chosen from the re-estimated ability. The server enforces
-  the rule, not just the UI.
+- **Free navigation:** nothing is locked. A part (10 / 10 / 8 items) is served in full, so its questions can be
+  answered in any order or skipped; when its last missing answer arrives it routes the test and the next part opens.
+  Every answer stays editable until the test is finished. Routing is frozen at that moment (`routed_correct`), so
+  later changes never change the items already chosen; the score uses the final answers (ADR 0010).
 - **No repeats:** a user who retakes from the same browser (or Google account) gets new items for 5 attempts
   (144-item bank).
 
@@ -227,16 +230,17 @@ OK: item bank passed all checks.
 
 ### Gate 2: tests
 
-- **Python:** 266 tests (258 on SQLite; 8 more against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set; all 266
-  passed against the compose PostgreSQL 16 here), 97% line coverage of `placement` and `placement_api`;
-  `mypy --strict` reports no issues in 45 source files; `ruff check` and `ruff format --check` are clean. They cover the engine and scoring (unchanged), the SQL repository
-  (lifecycle, legacy database upgrade, racing writers, racing starts), the application services (every navigation
-  and resume rule), the HTTP API (auth, no key leakage, stage confirmation, locking, idempotency, `If-Match`,
-  concurrency, expiry, rate limiting, admin, metrics, JSON logs without identifiers, Google ID-token checks
-  against a local RSA key), the CLI and the frontend contract.
-- **Frontend:** 35 Vitest tests (formatter, navigator rules, API client, drift-free timer, every keyboard shortcut,
-  the part-end confirmation, locking, the audio player's play limit, domain bars, borderline state, the share
-  flow and the verify reader's 404), `tsc` strict and type-aware ESLint.
+- **Python:** 284 tests (276 on SQLite; 8 more against PostgreSQL when `PLACEMENT_TEST_DATABASE_URL` is set),
+  97% line coverage of `placement` and `placement_api`; `mypy --strict` reports no issues in 47 source files;
+  `ruff check` and `ruff format --check` are clean. They cover the engine and scoring, the SQL repository
+  (lifecycle, legacy database upgrade, racing writers, racing starts), the application services (answering a part in
+  any order, frozen routing, editing closed parts, finishing, resume), the HTTP API (auth, no key leakage,
+  idempotency, `If-Match`, concurrency, expiry, rate limiting, admin, metrics, JSON logs without identifiers, Google
+  ID-token checks against a local RSA key), the CLI and the frontend contract.
+- **Frontend:** 40 Vitest tests (formatter, navigator rules, API client, drift-free timer, every keyboard shortcut,
+  skipping and returning, opening the next part, editing an earlier part, the finish confirmation, the audio
+  player's play limit, domain bars, borderline state, the start card with and without Google, the share flow and
+  the verify reader's 404), `tsc` strict and type-aware ESLint.
 - **End to end:** `tools/e2e_smoke.py` passed against `next start` + `placement-api` on SQLite and against
   `docker compose` on PostgreSQL and Redis, also with the API scaled to 3 replicas. It covers keyboard input, a
   375 px test screen, and share -> verify page -> OpenGraph image -> revoke -> 404. Screenshots:
@@ -327,6 +331,9 @@ byte-for-byte identical (ADR 0006), which is the evidence that the refactor did 
 - **Listening:** the infrastructure is in place (off by default), but there are no real recordings or listening
   items; the two sample clips are synthetic tones for tests. Plays are counted per item, so the items of one audio
   passage each get two plays, and the server trusts the play count the client reports.
+- **Free navigation and gaming.** Because earlier parts stay editable, someone can answer part 1 badly to get easier
+  items and then correct it. The score then rests on easy items and is less precise; this is not detected yet
+  (ADR 0010).
 - **Not measured:** speaking and writing.
 
 ## Repository layout

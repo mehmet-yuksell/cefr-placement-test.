@@ -14,35 +14,37 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }) }
 
 const LENGTH = 6;
 const SIZES = [2, 2, 2];
+const ENDS = [2, 4, 6];
 
-function session(answered: number, overrides: Partial<Session> = {}): Session {
-  const stageEnds = [2, 4, 6];
-  const stageIndex = stageEnds.findIndex((end) => answered < end);
-  const editableFrom = stageIndex <= 0 ? 0 : (stageEnds[stageIndex - 1] ?? 0);
+/** The server's view: every part up to the first one with a missing answer is served. */
+function session(answered: number[], overrides: Partial<Session> = {}): Session {
+  const done = new Set(answered);
+  const servedTo = ENDS.find((end) => Array.from({ length: end }, (_, p) => p).some((p) => !done.has(p))) ?? LENGTH;
+  const positions = Array.from({ length: servedTo }, (_, p) => ({
+    position: p,
+    item_id: `I${p}`,
+    stage: Math.floor(p / 2) + 1,
+    answered: done.has(p),
+    editable: true,
+  }));
+  const current = positions.find((p) => !p.answered)?.position ?? null;
   return {
     session_id: "s1",
     attempt_no: 1,
     mode: "adaptive",
     status: "in_progress",
-    version: answered,
+    version: done.size,
     length: LENGTH,
     stage_sizes: SIZES,
-    answered,
-    current_position: answered,
-    current_item_id: `I${answered}`,
-    current_stage: stageIndex + 1,
-    editable_from: editableFrom,
-    editable_to: answered,
-    positions: Array.from({ length: answered + 1 }, (_, p) => ({
-      position: p,
-      item_id: `I${p}`,
-      stage: Math.floor(p / 2) + 1,
-      answered: p < answered,
-      editable: p >= editableFrom && p < answered,
-    })),
+    answered: done.size,
+    current_position: current,
+    current_item_id: current === null ? null : `I${current}`,
+    current_stage: Math.floor((servedTo - 1) / 2) + 1,
+    positions,
     time_spent_s: 0,
     started_at: "2026-11-05T09:00:00Z",
     idle_expires_at: "2026-11-05T11:00:00Z",
+    ready_to_finish: current === null && servedTo === LENGTH,
     finished: false,
     stage_completed: null,
     ...overrides,
@@ -63,38 +65,36 @@ function question(itemId: string, selected: string | null = null): Question {
     unsure_option_id: "unsure",
     selected_option_id: selected,
     editable: true,
-    is_current: true,
+    is_current: false,
     has_audio: itemId === "I3",
     max_plays: itemId === "I3" ? 2 : null,
     plays_used: itemId === "I3" ? 0 : null,
   };
 }
 
-function fakeClient(initial: Session) {
-  let state = initial;
-  const stored: Record<string, string> = {};
-  const answer = vi.fn((_token: string, body: { position: number; item_id: string; option_id: string; confirm_stage_end?: boolean }) => {
-    const endsStage = [2, 4, 6].includes(body.position + 1) && body.position === state.answered;
-    if (endsStage && !body.confirm_stage_end) {
-      return Promise.reject(
-        new ApiError({ status: 409, code: "stage-confirmation-required", first_position: 0, last_position: body.position, ends_test: false }),
-      );
-    }
+function fakeClient(answeredAtStart: number[]) {
+  const answered = [...answeredAtStart];
+  const stored: Record<string, string> = Object.fromEntries(answered.map((p) => [`I${p}`, `I${p}-one`]));
+  let state = session(answered);
+  const answer = vi.fn((_token: string, body: { position: number; item_id: string; option_id: string }) => {
     stored[body.item_id] = body.option_id;
-    if (body.position === state.answered) {
-      const next = state.answered + 1;
-      state = session(next, endsStage ? { stage_completed: Math.ceil(next / 2) } : {});
-    }
+    if (!answered.includes(body.position)) answered.push(body.position);
+    const next = session(answered);
+    const opened = next.positions.length > state.positions.length || (next.ready_to_finish && !state.ready_to_finish);
+    state = opened ? { ...next, stage_completed: Math.floor(body.position / 2) + 1 } : next;
     return Promise.resolve(state);
   });
+  const finish = vi.fn((_token: string, abandon: boolean) =>
+    Promise.resolve({ ...state, status: abandon ? "abandoned" : "completed", finished: true }),
+  );
   const client = {
     session: vi.fn(() => Promise.resolve(state)),
     question: vi.fn((_token: string, itemId: string) => Promise.resolve(question(itemId, stored[itemId] ?? null))),
     answer,
-    finish: vi.fn(() => Promise.resolve({ ...state, status: "abandoned", finished: true })),
+    finish,
     audio: vi.fn(() => Promise.resolve(new Blob(["RIFF"]))),
   } as unknown as ApiClient;
-  return { client, answer };
+  return { client, answer, finish };
 }
 
 function renderRunner(client: ApiClient) {
@@ -117,60 +117,62 @@ describe("TestRunner", () => {
     saveSession({ token: "tok", sessionId: "s1" });
   });
 
-  it("asks for confirmation before ending a part, then locks it", async () => {
+  it("answers a part in any order, skips, and opens the next part without asking", async () => {
     const user = userEvent.setup();
-    const { client, answer } = fakeClient(session(0));
+    const { client, answer } = fakeClient([]);
     renderRunner(client);
+    await screen.findByText(/Stem of I0/);
 
-    await choose(user, "one");
-    await user.click(screen.getByRole("button", { name: /İleri/ }));
-    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: /İleri/ })); // skip: nothing is sent
     expect(await screen.findByText(/Stem of I1/)).toBeInTheDocument();
+    expect(answer).not.toHaveBeenCalled();
 
     await choose(user, "two");
     await user.click(screen.getByRole("button", { name: /İleri/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(answer).toHaveBeenCalledTimes(1); // the client asks before sending
-    await user.click(within(dialog).getByRole("button", { name: /Bölümü bitir/ }));
-    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 1, confirm_stage_end: true })));
-
-    const nav = await screen.findByRole("navigation");
-    await waitFor(() => expect(within(nav).getByRole("button", { name: /Soru 1:/ })).toBeDisabled());
-    expect(within(nav).getByRole("button", { name: /Soru 3:/ })).toHaveAttribute("aria-current", "step");
-    expect(within(nav).getByRole("button", { name: /Soru 5:/ })).toBeDisabled();
-  });
-
-  it("goes back within a part, keeps the stored choice and sends a change", async () => {
-    const user = userEvent.setup();
-    const { client, answer } = fakeClient(session(2));
-    renderRunner(client);
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 1 })));
+    expect(await screen.findByText(/Stem of I0/)).toBeInTheDocument(); // back to the skipped question
 
     await choose(user, "one");
     await user.click(screen.getByRole("button", { name: /İleri/ }));
+    expect(await screen.findByText(/Stem of I2/)).toBeInTheDocument(); // the part that just opened
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const nav = screen.getByRole("navigation");
+    expect(within(nav).getByRole("button", { name: /Soru 1:/ })).toBeEnabled();
+    expect(within(nav).getByRole("button", { name: /Soru 4:/ })).toBeEnabled();
+    expect(within(nav).getByRole("button", { name: /Soru 5:/ })).toBeDisabled(); // a later part
+    expect(within(nav).getByRole("button", { name: /Soru 3:/ })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("goes back to an earlier part and changes its answer", async () => {
+    const user = userEvent.setup();
+    const { client, answer } = fakeClient([0, 1, 2]);
+    renderRunner(client);
     await screen.findByText(/Stem of I3/);
-    await user.click(screen.getByRole("button", { name: /Geri/ }));
-    expect(await screen.findByText(/Stem of I2/)).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /Soru 1:/ }));
+    expect(await screen.findByText(/Stem of I0/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /one/ })).toBeChecked();
-    expect(screen.getByRole("button", { name: /Geri/ })).toBeDisabled(); // position 1 belongs to the locked part
+    expect(screen.getByRole("button", { name: /Geri/ })).toBeDisabled(); // the very first question
 
     await choose(user, "three");
     await user.click(screen.getByRole("button", { name: /İleri/ }));
     await waitFor(() =>
-      expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 2, option_id: "I2-three" })),
+      expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 0, option_id: "I0-three" })),
     );
-    expect(await screen.findByText(/Stem of I3/)).toBeInTheDocument();
+    expect(await screen.findByText(/Stem of I1/)).toBeInTheDocument();
   });
 
   it("shows a way home when this browser has no test", async () => {
     window.localStorage.clear();
-    const { client } = fakeClient(session(0));
+    const { client } = fakeClient([]);
     renderRunner(client);
     expect(await screen.findByRole("alert")).toHaveTextContent(/bulunamadı/);
     expect(screen.getByRole("link", { name: /Ana sayfa/ })).toHaveAttribute("href", "/");
   });
 
   it("reports an expired session", async () => {
-    const { client } = fakeClient(session(0));
+    const { client } = fakeClient([]);
     (client.session as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError({ status: 410, code: "session-expired" }));
     renderRunner(client);
     expect(await screen.findByRole("alert")).toHaveTextContent(/kapandı/);
@@ -178,7 +180,7 @@ describe("TestRunner", () => {
 
   it("selects with 1-4, A-D and 5, goes next with Enter and back with Backspace or Shift+Left", async () => {
     const user = userEvent.setup();
-    const { client, answer } = fakeClient(session(2));
+    const { client, answer } = fakeClient([0, 1]);
     renderRunner(client);
     await screen.findByText(/Stem of I2/);
 
@@ -201,20 +203,30 @@ describe("TestRunner", () => {
     expect(await screen.findByText(/Stem of I2/)).toBeInTheDocument();
   });
 
-  it("Enter at a part end opens the confirmation instead of skipping it, and shortcuts pause while it is open", async () => {
+  it("offers to finish once every question is answered; reviewing keeps answers editable", async () => {
     const user = userEvent.setup();
-    const { client, answer } = fakeClient(session(1));
+    const { client, answer, finish } = fakeClient([0, 1, 2, 3, 4]);
     renderRunner(client);
-    await screen.findByText(/Stem of I1/);
+    await screen.findByText(/Stem of I5/);
     await user.keyboard("1");
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog");
-    expect(answer).not.toHaveBeenCalled();
-    await user.keyboard("2"); // ignored while the dialog is open
+    expect(answer).toHaveBeenCalledTimes(1);
+    await user.keyboard("2"); // shortcuts pause while the dialog is open
     await user.keyboard("{Backspace}");
-    expect(answer).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: /Bölümü bitir/ }));
-    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 1, option_id: "I1-one", confirm_stage_end: true })));
+    expect(answer).toHaveBeenCalledTimes(1);
+
+    await user.click(within(dialog).getByRole("button", { name: /Gözden geçir/ }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /Soru 1:/ }));
+    await choose(user, "four");
+    await user.click(screen.getByRole("button", { name: /İleri/ }));
+    await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ position: 0, option_id: "I0-four" })));
+
+    await user.click(await screen.findByRole("button", { name: /^Testi bitir$/ }));
+    const confirm = await screen.findByRole("dialog");
+    await user.click(within(confirm).getByRole("button", { name: /Testi bitir/ }));
+    await waitFor(() => expect(finish).toHaveBeenCalledWith("tok", false));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/result/s1"));
   });
 
   it("sends the number of plays with the answer to a listening item", async () => {
@@ -222,15 +234,13 @@ describe("TestRunner", () => {
     URL.createObjectURL = vi.fn(() => "blob:clip");
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
-    const { client, answer } = fakeClient(session(3));
+    const { client, answer } = fakeClient([0, 1, 2]);
     renderRunner(client);
     const play = await screen.findByRole("button", { name: /Kaydı dinle/ });
     await waitFor(() => expect(play).toBeEnabled());
     await user.click(play);
     await choose(user, "four");
     await user.click(screen.getByRole("button", { name: /İleri/ }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /Bölümü bitir/ }));
     await waitFor(() => expect(answer).toHaveBeenLastCalledWith("tok", expect.objectContaining({ item_id: "I3", play_count: 1 })));
   });
 });

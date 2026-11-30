@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Loader2, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flag, Loader2, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
@@ -25,12 +25,6 @@ import { QuestionHeader, Timer } from "./QuestionHeader";
 const RELOAD_CODES = new Set(["concurrent-modification", "precondition-failed", "invalid-stage-transition"]);
 const FATAL_CODES = new Set(["session-expired", "authentication-failed", "session-not-found", "session-unrecoverable"]);
 
-interface Confirmation {
-  ends: "stage" | "test";
-  from: number;
-  to: number;
-}
-
 function without(record: Record<string, string>, key: string): Record<string, string> {
   const copy = { ...record };
   // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
@@ -41,6 +35,11 @@ function without(record: Record<string, string>, key: string): Record<string, st
 function stageEnds(sizes: number[]): number[] {
   let sum = 0;
   return sizes.map((size) => (sum += size));
+}
+
+/** Where to continue: the first unanswered question, or the last one when everything is answered. */
+function startPosition(session: Session): number {
+  return session.current_position ?? Math.max(0, session.positions.length - 1);
 }
 
 export function TestRunner({ client = api }: { client?: ApiClient }) {
@@ -56,7 +55,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [fatal, setFatal] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
   const [quitOpen, setQuitOpen] = useState(false);
   const [plays, setPlays] = useState<Record<string, number>>({});
   const shownAt = useRef(0);
@@ -96,7 +95,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         }
         setSession(loaded);
         setBaseSeconds(loaded.time_spent_s);
-        setViewPos(loaded.answered);
+        setViewPos(startPosition(loaded));
         if (window.location.search.includes("resumed=1")) toast(t("resumed_toast"));
       })
       .catch((error: unknown) => {
@@ -138,18 +137,11 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
     const fresh = await client.session(creds.token, creds.sessionId);
     setSession(fresh);
     setQuestions({});
-    setViewPos(fresh.answered);
+    setViewPos(startPosition(fresh));
   }, [client, creds]);
 
-  const navInput = session && {
-    answered: session.answered,
-    editableFrom: session.editable_from,
-    editableTo: session.editable_to,
-  };
   const states = useMemo(
-    () => (session && navInput ? navigatorStates({ ...navInput, length: session.length, viewPos }) : []),
-    // navInput is derived from session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => (session ? navigatorStates({ length: session.length, served: session.positions, viewPos }) : []),
     [session, viewPos],
   );
 
@@ -163,7 +155,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
       </div>
     );
   }
-  if (!session || !creds || !navInput) {
+  if (!session || !creds) {
     return (
       <p className="card flex items-center justify-center gap-2 p-10 text-muted" role="status">
         <Loader2 aria-hidden className="h-5 w-5 animate-spin" />
@@ -172,27 +164,39 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
     );
   }
 
-  const frontier = session.answered;
   const selected = itemId ? (drafts[itemId] ?? question?.selected_option_id ?? null) : null;
   const ends = stageEnds(session.stage_sizes);
-  const atFrontier = viewPos === frontier;
-  const endsPart = atFrontier && ends.includes(frontier + 1);
   const stage = (question?.stage ?? session.current_stage) || 1;
-  const canGoBack = viewPos > 0 && canView(viewPos - 1, navInput);
+  const canGoBack = canView(viewPos - 1, session.positions);
+  const canGoForward = canView(viewPos + 1, session.positions) || (session.current_position ?? viewPos) !== viewPos;
   const token = creds.token;
   const playCount = question?.has_audio ? (plays[question.item_id] ?? question.plays_used ?? 0) : null;
 
   function goTo(position: number) {
-    if (!navInput || !canView(position, navInput)) return;
+    if (!session || !canView(position, session.positions)) return;
     setViewPos(position);
+  }
+
+  /** After answering or skipping: the next question in order, else the first unanswered one, else finishing. */
+  function advance(from: Session, opened: number | null) {
+    if (from.ready_to_finish) {
+      setFinishOpen(true);
+      return;
+    }
+    if (opened !== null) {
+      setViewPos(ends[opened - 1] ?? viewPos); // the first question of the part that just opened
+      return;
+    }
+    if (canView(viewPos + 1, from.positions)) setViewPos(viewPos + 1);
+    else if (from.current_position !== null) setViewPos(from.current_position);
   }
 
   function elapsedMs(): number {
     return Math.max(0, Math.round(performance.now() - shownAt.current));
   }
 
-  async function submit(confirmStageEnd: boolean) {
-    if (!question || !selected || !session) return;
+  async function submit() {
+    if (!question || !selected) return;
     setBusy(true);
     try {
       const next = await client.answer(token, {
@@ -200,28 +204,22 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         item_id: question.item_id,
         option_id: selected,
         response_time_ms: elapsedMs(),
-        confirm_stage_end: confirmStageEnd,
         play_count: playCount,
       });
       setQuestions((current) => ({ ...current, [question.item_id]: { ...question, selected_option_id: selected } }));
       setDrafts((current) => without(current, question.item_id));
-      setConfirm(null);
       if (next.finished) {
         goToResult(next.session_id);
         return;
       }
       setSession(next);
-      const moved = viewPos < frontier ? viewPos + 1 : next.answered;
-      setViewPos(canView(moved, { answered: next.answered, editableFrom: next.editable_from, editableTo: next.editable_to }) ? moved : next.answered);
-      if (next.stage_completed) {
-        const first = ends[next.stage_completed - 2] ?? 0;
-        toast(t(`stage_toast_${next.stage_completed + 1}` as MessageKey, { a: first + 1, b: next.answered }));
+      const opened = next.ready_to_finish ? null : (next.stage_completed ?? null);
+      if (opened !== null) {
+        toast(t(`stage_toast_${opened + 1}` as MessageKey, { a: (ends[opened - 1] ?? 0) + 1, b: ends[opened] ?? next.length }));
       }
+      advance(next, opened);
     } catch (error) {
-      if (error instanceof ApiError && error.code === "stage-confirmation-required") {
-        const p = error.problem;
-        setConfirm({ ends: p.ends_test === true ? "test" : "stage", from: Number(p.first_position) + 1, to: Number(p.last_position) + 1 });
-      } else if (error instanceof ApiError && RELOAD_CODES.has(error.code)) {
+      if (error instanceof ApiError && RELOAD_CODES.has(error.code)) {
         toast(errorMessage(error, t), "error");
         await reload().catch(fail);
       } else {
@@ -232,24 +230,16 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
     }
   }
 
+  /** "Next": saves a new or changed choice, otherwise just moves on (a question may be skipped). */
   function onNext(event?: SyntheticEvent) {
     event?.preventDefault();
-    if (!question || !selected || busy) return;
-    if (!atFrontier) {
-      if (selected === question.selected_option_id) {
-        setDrafts((current) => without(current, question.item_id));
-        goTo(viewPos + 1);
-      } else {
-        void submit(false);
-      }
+    if (!question || busy || !session) return;
+    if (selected !== null && selected !== question.selected_option_id) {
+      void submit();
       return;
     }
-    if (endsPart) {
-      const start = ends.filter((end) => end <= frontier).at(-1) ?? 0;
-      setConfirm({ ends: frontier + 1 === session?.length ? "test" : "stage", from: start + 1, to: frontier + 1 });
-      return;
-    }
-    void submit(false);
+    setDrafts((current) => without(current, question.item_id));
+    advance(session, null);
   }
 
   function onShortcut(action: ShortcutAction) {
@@ -263,10 +253,10 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
     else if (canGoBack) goTo(viewPos - 1);
   }
 
-  async function quit() {
+  async function finish(abandon: boolean) {
     setBusy(true);
     try {
-      const closed = await client.finish(token, true);
+      const closed = await client.finish(token, abandon);
       goToResult(closed.session_id);
     } catch (error) {
       fail(error);
@@ -290,7 +280,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
           total={session.length}
           stage={stage}
           stageSizes={session.stage_sizes}
-          answered={frontier}
+          answered={session.answered}
           type={question?.type ?? "cloze"}
         />
         {question ? (
@@ -349,28 +339,41 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
             <ArrowLeft aria-hidden className="h-4 w-4" />
             {t("back_button")}
           </button>
-          <button type="submit" className="btn-primary flex-1" disabled={!selected || busy}>
+          <button
+            type="submit"
+            className="btn-primary flex-1"
+            disabled={busy || (selected === null && !canGoForward && !session.ready_to_finish)}
+          >
             {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null}
             {t("next_button")}
             {!busy && <ArrowRight aria-hidden className="h-4 w-4" />}
           </button>
         </div>
         <p className="note">{t("no_back_note")}</p>
+        {session.ready_to_finish && (
+          <div className="mt-4 flex flex-col items-start gap-3 rounded-tile border border-brand-line bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-small font-semibold text-ink">{t("ready_note")}</p>
+            <button type="button" className="btn-primary shrink-0" disabled={busy} onClick={() => setFinishOpen(true)}>
+              <Flag aria-hidden className="h-4 w-4" />
+              {t("finish_test_button")}
+            </button>
+          </div>
+        )}
 
-        <KeyboardShortcuts enabled={question !== undefined && confirm === null && !quitOpen && !busy} onAction={onShortcut} />
+        <KeyboardShortcuts enabled={question !== undefined && !finishOpen && !quitOpen && !busy} onAction={onShortcut} />
 
         <Navigator states={states} onSelect={goTo} disabled={busy} />
       </form>
 
       <ConfirmDialog
-        open={confirm !== null}
-        title={t(confirm?.ends === "test" ? "confirm_test_title" : "confirm_stage_title")}
-        description={confirm?.ends === "test" ? t("confirm_test") : t("confirm_stage", { a: confirm?.from ?? 1, b: confirm?.to ?? 1 })}
-        confirmLabel={t(confirm?.ends === "test" ? "finish_test_button" : "finish_stage_button")}
+        open={finishOpen}
+        title={t("confirm_test_title")}
+        description={t("confirm_test")}
+        confirmLabel={t("finish_test_button")}
         cancelLabel={t("review_button")}
         busy={busy}
-        onConfirm={() => void submit(true)}
-        onCancel={() => setConfirm(null)}
+        onConfirm={() => void finish(false)}
+        onCancel={() => setFinishOpen(false)}
       />
       <ConfirmDialog
         open={quitOpen}
@@ -379,7 +382,7 @@ export function TestRunner({ client = api }: { client?: ApiClient }) {
         confirmLabel={t("quit_confirm_button")}
         cancelLabel={t("cancel_button")}
         busy={busy}
-        onConfirm={() => void quit()}
+        onConfirm={() => void finish(!session.ready_to_finish)}
         onCancel={() => setQuitOpen(false)}
       />
     </>

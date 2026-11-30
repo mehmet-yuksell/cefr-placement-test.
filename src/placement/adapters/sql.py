@@ -153,6 +153,8 @@ responses = Table(
     Column("first_response_time_s", Float),
     # Clip plays reported with the answer (NULL for items without audio).
     Column("play_count", Integer),
+    # Correctness when the answer's part ended and routed the test; NULL while the part is open (migration 0006).
+    Column("routed_correct", Integer),
     PrimaryKeyConstraint("session_id", "position"),
 )
 
@@ -247,6 +249,7 @@ def _to_answer(row: Row[tuple[object, ...]]) -> AnswerRecord:
         changes=int(cast(int, m["changes"])),
         first_response_time_s=cast("float | None", m["first_response_time_s"]),
         play_count=cast("int | None", m["play_count"]),
+        routed_correct=None if m["routed_correct"] is None else bool(m["routed_correct"]),
         answered_at=cast(datetime, m["answered_at"]),
     )
 
@@ -394,7 +397,9 @@ class SqlSessionRepository(AbstractSessionRepository):
             ).all()
         return [_to_answer(r) for r in rows]
 
-    def add_answer(self, session_id: str, expected_version: int, answer: AnswerRecord) -> SessionRecord:
+    def add_answer(
+        self, session_id: str, expected_version: int, answer: AnswerRecord, *, closes_stage: bool = False
+    ) -> SessionRecord:
         try:
             with self._write() as conn:
                 self._bump(conn, session_id, expected_version, answer.answered_at)
@@ -419,6 +424,12 @@ class SqlSessionRepository(AbstractSessionRepository):
                     )
                 )
                 self._count_exposure(conn, answer.item_id)
+                if closes_stage:
+                    conn.execute(
+                        update(responses)
+                        .where(responses.c.session_id == session_id, responses.c.stage == answer.stage)
+                        .values(routed_correct=responses.c.is_correct)
+                    )
                 return self._fetch(conn, session_id)
         except IntegrityError as exc:
             raise ConcurrencyConflictError(f"position {answer.position} was already answered") from exc

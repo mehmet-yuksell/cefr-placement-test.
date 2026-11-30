@@ -56,7 +56,8 @@ class AnswerRecord:
     """One stored answer (``chosen_option`` is the option text or ``UNSURE``).
 
     ``response_time_s`` adds up every visit of the item; ``first_response_time_s`` is the time of the first view
-    only (None for answers stored before it was recorded and later changed).
+    only (None for answers stored before it was recorded and later changed). ``routed_correct`` is the correctness
+    the answer had when its part ended and routed the test (None while the part is open).
     """
 
     position: int
@@ -70,6 +71,7 @@ class AnswerRecord:
     answered_at: datetime
     first_response_time_s: float | None = None
     play_count: int | None = None
+    routed_correct: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -149,8 +151,14 @@ class AbstractSessionRepository(ABC):
         """The session's answers in position order."""
 
     @abstractmethod
-    def add_answer(self, session_id: str, expected_version: int, answer: AnswerRecord) -> SessionRecord:
-        """Store a new answer at ``answer.position`` and count the item's exposure."""
+    def add_answer(
+        self, session_id: str, expected_version: int, answer: AnswerRecord, *, closes_stage: bool = False
+    ) -> SessionRecord:
+        """Store a new answer at ``answer.position`` and count the item's exposure.
+
+        ``closes_stage``: this answer completes its part, so in the same transaction every answer of that part
+        records its current correctness as ``routed_correct``.
+        """
 
     @abstractmethod
     def change_answer(

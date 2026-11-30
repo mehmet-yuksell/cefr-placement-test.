@@ -241,7 +241,7 @@
         "tags": [
           "test"
         ],
-        "summary": "Answer the current item, or change an answer within the current part",
+        "summary": "Answer any served item in any order, or change any earlier answer",
         "operationId": "answer_api_test_answer_post",
         "security": [
           {
@@ -288,7 +288,7 @@
             }
           },
           "409": {
-            "description": "Locked or unreached position, stage confirmation required, or a concurrent change"
+            "description": "A position not reached yet, an item not served there, or a concurrent change"
           },
           "412": {
             "description": "If-Match does not match the session version"
@@ -359,7 +359,7 @@
         "tags": [
           "test"
         ],
-        "summary": "Close the test (abandon=true to stop early)",
+        "summary": "Close the test: after every question is answered, or with abandon=true to stop early",
         "operationId": "finish_api_test_finish_post",
         "requestBody": {
           "content": {
@@ -1067,11 +1067,6 @@
             "maximum": 86400000.0,
             "minimum": 0.0,
             "title": "Response Time Ms"
-          },
-          "confirm_stage_end": {
-            "type": "boolean",
-            "title": "Confirm Stage End",
-            "default": false
           },
           "play_count": {
             "anyOf": [
@@ -2140,7 +2135,8 @@
                 "type": "null"
               }
             ],
-            "title": "Current Position"
+            "title": "Current Position",
+            "description": "First unanswered served position (where to continue), or null."
           },
           "current_item_id": {
             "anyOf": [
@@ -2155,23 +2151,16 @@
           },
           "current_stage": {
             "type": "integer",
-            "title": "Current Stage"
-          },
-          "editable_from": {
-            "type": "integer",
-            "title": "Editable From"
-          },
-          "editable_to": {
-            "type": "integer",
-            "title": "Editable To",
-            "description": "Exclusive end of the editable range of positions."
+            "title": "Current Stage",
+            "description": "The open part: its questions are all served and may be answered in any order."
           },
           "positions": {
             "items": {
               "$ref": "#/components/schemas/PositionOut"
             },
             "type": "array",
-            "title": "Positions"
+            "title": "Positions",
+            "description": "Every served position; unserved ones belong to later parts."
           },
           "time_spent_s": {
             "type": "number",
@@ -2187,6 +2176,11 @@
             "format": "date-time",
             "title": "Idle Expires At"
           },
+          "ready_to_finish": {
+            "type": "boolean",
+            "title": "Ready To Finish",
+            "description": "Every question is answered; finish to see the result."
+          },
           "finished": {
             "type": "boolean",
             "title": "Finished"
@@ -2201,7 +2195,7 @@
               }
             ],
             "title": "Stage Completed",
-            "description": "Set when this request just completed a part."
+            "description": "Set when this request completed a part (and so opened the next one)."
           }
         },
         "type": "object",
@@ -2217,12 +2211,11 @@
           "current_position",
           "current_item_id",
           "current_stage",
-          "editable_from",
-          "editable_to",
           "positions",
           "time_spent_s",
           "started_at",
           "idle_expires_at",
+          "ready_to_finish",
           "finished"
         ],
         "title": "SessionOut"

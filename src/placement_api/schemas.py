@@ -70,7 +70,6 @@ class AnswerRequest(StrictModel):
     item_id: str = Field(min_length=1, max_length=64)
     option_id: str = Field(min_length=1, max_length=64)
     response_time_ms: int = Field(ge=0, le=86_400_000)
-    confirm_stage_end: bool = False
     play_count: int | None = Field(
         default=None, ge=0, le=100, description="Times the item's recording was played (listening items)."
     )
@@ -104,17 +103,20 @@ class SessionOut(OutModel):
     length: int
     stage_sizes: list[int]
     answered: int
-    current_position: int | None
+    current_position: int | None = Field(description="First unanswered served position (where to continue), or null.")
     current_item_id: str | None
-    current_stage: int
-    editable_from: int
-    editable_to: int = Field(description="Exclusive end of the editable range of positions.")
-    positions: list[PositionOut]
+    current_stage: int = Field(
+        description="The open part: its questions are all served and may be answered in any order."
+    )
+    positions: list[PositionOut] = Field(description="Every served position; unserved ones belong to later parts.")
     time_spent_s: float
     started_at: datetime
     idle_expires_at: datetime
+    ready_to_finish: bool = Field(description="Every question is answered; finish to see the result.")
     finished: bool
-    stage_completed: int | None = Field(default=None, description="Set when this request just completed a part.")
+    stage_completed: int | None = Field(
+        default=None, description="Set when this request completed a part (and so opened the next one)."
+    )
 
     @classmethod
     def from_snapshot(cls, s: SessionSnapshot) -> SessionOut:
@@ -128,11 +130,9 @@ class SessionOut(OutModel):
             length=r.test_length,
             stage_sizes=list(s.state.stage_sizes),
             answered=s.answered,
-            current_position=s.answered if s.current_item_id is not None else None,
+            current_position=s.current_position,
             current_item_id=s.current_item_id,
             current_stage=s.current_stage,
-            editable_from=s.editable.start if len(s.editable) else s.answered,
-            editable_to=s.editable.stop if len(s.editable) else s.answered,
             positions=[
                 PositionOut(
                     position=p.position, item_id=p.item_id, stage=p.stage, answered=p.answered, editable=p.editable
@@ -142,6 +142,7 @@ class SessionOut(OutModel):
             time_spent_s=s.time_spent_s,
             started_at=r.started_at,
             idle_expires_at=s.idle_expires_at,
+            ready_to_finish=s.ready_to_finish,
             finished=s.finished,
             stage_completed=s.stage_completed,
         )

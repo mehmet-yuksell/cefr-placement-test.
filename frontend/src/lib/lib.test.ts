@@ -34,15 +34,15 @@ describe("pyFormat", () => {
 });
 
 describe("navigatorStates", () => {
-  it("marks current, editable, locked, next and upcoming boxes", () => {
-    const states = navigatorStates({ length: 14, answered: 12, editableFrom: 10, editableTo: 12, viewPos: 11 });
-    expect(states.slice(0, 10).every((s) => s === "locked")).toBe(true);
-    expect(states.slice(10, 14)).toEqual(["answered", "current", "next", "upcoming"]);
+  const served = [true, true, false, true].map((answered) => ({ answered }));
+
+  it("marks current, answered, open and upcoming boxes", () => {
+    expect(navigatorStates({ length: 6, served, viewPos: 2 })).toEqual(["answered", "answered", "current", "answered", "upcoming", "upcoming"]);
+    expect(navigatorStates({ length: 6, served, viewPos: 0 }).slice(2, 4)).toEqual(["open", "answered"]);
   });
 
-  it("only the frontier and the current part's answers can be viewed", () => {
-    const input = { answered: 12, editableFrom: 10, editableTo: 12 };
-    expect([9, 10, 11, 12, 13].map((p) => canView(p, input))).toEqual([false, true, true, true, false]);
+  it("every served question can be viewed, later parts cannot", () => {
+    expect([-1, 0, 2, 3, 4].map((p) => canView(p, served))).toEqual([false, true, true, true, false]);
   });
 });
 

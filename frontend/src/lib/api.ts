@@ -163,7 +163,6 @@ export function createClient(config: ClientConfig = {}) {
         item_id: string;
         option_id: string;
         response_time_ms: number;
-        confirm_stage_end?: boolean;
         play_count?: number | null;
       },
     ) => json<Session>("/api/test/answer", { method: "POST", token, body, retries: 2 }),

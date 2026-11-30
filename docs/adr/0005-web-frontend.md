@@ -1,6 +1,6 @@
 # 0005. Next.js frontend behind a same-origin proxy, with a generated contract
 
-- Status: Accepted
+- Status: Accepted; the locked navigator boxes are superseded by ADR 0010
 - Date: 2026-11-05
 
 ## Context

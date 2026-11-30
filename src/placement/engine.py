@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from itertools import accumulate
@@ -188,42 +189,6 @@ def stage_of(state: TestState, position: int) -> int:
     return next(i for i, end in enumerate(state.stage_ends, start=1) if position < end)
 
 
-def stage_start(state: TestState, position: int) -> int:
-    """First position of the stage that contains ``position``."""
-    starts = [0, *state.stage_ends[:-1]]
-    return starts[stage_of(state, position) - 1]
-
-
-def editable_range(state: TestState) -> range:
-    """Answered positions whose answers may still be changed.
-
-    Only the current stage's earlier answers are editable: item selection
-    inside a stage depends on the stage's targets and content quotas, never
-    on whether an answer was right, so changing them cannot change which
-    items were shown. Theta is re-estimated at a stage boundary, so the
-    previous stage's answers are locked from then on. Editing is disabled
-    entirely when the optional early stop is on (a changed answer could
-    change a stopping decision already taken) and once the test is over.
-    """
-    answered = len(state.answers)
-    if state.early_stop or state.finished or answered >= state.length:
-        return range(0)
-    return range(stage_start(state, answered), answered)
-
-
-def change_answer(state: TestState, bank: ItemBank, position: int, correct: bool) -> None:
-    """Change the correctness of an earlier answer in the current stage.
-
-    Raises ValueError outside :func:`editable_range`. Only
-    ``state.answers[position]`` changes: no item is selected, no stage
-    boundary is crossed and theta is not re-estimated.
-    """
-    if position not in editable_range(state):
-        raise ValueError(f"position {position} is not editable")
-    bank.get(state.selected[position])  # the item must still exist in the bank
-    state.answers[position] = correct
-
-
 def current_item(state: TestState, bank: ItemBank) -> Item | None:
     """Return the item to show now, selecting a new unit if needed.
 
@@ -283,48 +248,81 @@ def record_answer(state: TestState, bank: ItemBank, item_id: str, correct: bool)
         )
 
 
-def replay(
+def fill_stage(state: TestState, bank: ItemBank) -> None:
+    """Select every unit of the open stage (the one holding the first unrecorded position) at once.
+
+    Selection inside a stage depends only on the stage's targets, the content quotas, the seed and the items
+    already selected, never on answers, so this picks exactly the items that answering one by one would have
+    shown. It lets the whole stage be answered in any order. If the bank runs out the stage stays shorter.
+    """
+    if state.finished:
+        return
+    end = next(end for end in state.stage_ends if len(state.answers) < end)
+    while len(state.selected) < end:
+        unit = _select_unit(state, bank)
+        if unit is None:
+            return
+        state.selected.extend(unit.item_ids)
+
+
+def stage_closed(state: TestState, answered: set[int]) -> bool:
+    """Whether every selected position of the open stage has an answer (so the stage can route the test)."""
+    pending = range(len(state.answers), len(state.selected))
+    return len(pending) > 0 and all(pos in answered for pos in pending)
+
+
+def replay_stages(
     bank: ItemBank,
-    answers: list[tuple[str, bool]],
+    answers: Mapping[int, tuple[str, bool]],
     *,
     seed: int,
     mode: str,
     length: int = TEST_LENGTH,
     seen: dict[str, int] | None = None,
-    early_stop: bool = EARLY_STOP_ENABLED,
     listening: bool = False,
 ) -> TestState | None:
-    """Rebuild a test in progress from its stored answers.
+    """Rebuild a test whose stages may be answered in any order, from position -> (item id, routing correctness).
 
-    The engine is deterministic given the seed, the user's earlier exposure
-    and the answers, so replaying them reproduces the same item sequence.
-    Returns None if the stored items no longer match (e.g. the bank changed).
+    Every closed stage (all of its positions answered) is recorded in order with the correctness its answers had
+    when the stage ended, which reproduces the theta estimates and therefore the items of later stages even if
+    those answers were changed since. The open stage is selected in full but its answers are not recorded:
+    ``state.answers`` covers the closed stages only. Returns None if the stored items no longer match. The
+    optional early stop is not used here (it would decide mid-stage, from answers that may still change).
     """
-    state = new_test(bank, seed=seed, mode=mode, length=length, seen=seen, early_stop=early_stop, listening=listening)
-    for item_id, correct in answers:
-        item = current_item(state, bank)
-        if item is None or item.id != item_id:
+    state = new_test(bank, seed=seed, mode=mode, length=length, seen=seen, early_stop=False, listening=listening)
+    while not state.finished:
+        fill_stage(state, bank)
+        if len(state.selected) == len(state.answers):
+            state.finished = True  # bank exhausted: nothing left to select
+            break
+        if not stage_closed(state, set(answers)):
+            break
+        for pos in range(len(state.answers), len(state.selected)):
+            item_id, correct = answers[pos]
+            if item_id != state.selected[pos]:
+                return None
+            record_answer(state, bank, item_id, correct)  # sets ``finished`` after the last position
+    for pos, (item_id, _) in answers.items():
+        if pos >= len(state.selected) or state.selected[pos] != item_id:
             return None
-        record_answer(state, bank, item_id, correct)
     return state
+
+
+def scored_response(item: Item, correct: bool) -> ScoredResponse:
+    """One answer in the form :mod:`placement.scoring` uses."""
+    return ScoredResponse(
+        b=item.difficulty_b,
+        correct=correct,
+        a=item.discrimination_a,
+        c=item.guessing_c,
+        domain=item.domain,
+        tag=item.skill_tested,
+    )
 
 
 def scored_responses(state: TestState, bank: ItemBank) -> list[ScoredResponse]:
     """The answered items in a form :mod:`placement.scoring` can use."""
-    out = []
-    for item_id, correct in zip(state.selected, state.answers):
-        item = bank.get(item_id)
-        out.append(
-            ScoredResponse(
-                b=item.difficulty_b,
-                correct=correct,
-                a=item.discrimination_a,
-                c=item.guessing_c,
-                domain=item.domain,
-                tag=item.skill_tested,
-            )
-        )
-    return out
+    return [scored_response(bank.get(item_id), correct) for item_id, correct in zip(state.selected, state.answers)]
 
 
 def _select_unit(state: TestState, bank: ItemBank) -> Unit | None:

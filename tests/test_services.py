@@ -21,7 +21,6 @@ from placement.errors import (
     SessionClosedError,
     SessionExpiredError,
     SessionUnrecoverableError,
-    StageConfirmationRequiredError,
 )
 from placement.models import UNSURE
 from placement.repositories import BankItemRepository
@@ -59,22 +58,22 @@ def option_for(service, record, bank, item_id, *, correct: bool) -> str:
     return next(o.id for o in view.options if (o.text == key) == correct)
 
 
-def answer_current(service, snapshot, bank, *, correct=True, confirm=True):
-    record = snapshot.record
-    item_id = snapshot.current_item_id
-    return service.answer(
-        record,
-        position=snapshot.answered,
-        item_id=item_id,
-        option_id=option_for(service, record, bank, item_id, correct=correct),
-        response_time_ms=3000,
-        confirm_stage_end=confirm,
-    )
+def answer_at(service, snapshot, bank, position, *, correct=True, ms=3000):
+    item_id = snapshot.state.selected[position]
+    option = option_for(service, snapshot.record, bank, item_id, correct=correct)
+    return service.answer(snapshot.record, position=position, item_id=item_id, option_id=option, response_time_ms=ms)
+
+
+def answer_current(service, snapshot, bank, *, correct=True):
+    return answer_at(service, snapshot, bank, snapshot.current_position, correct=correct)
 
 
 def run_to(service, snapshot, bank, n):
-    while snapshot.answered < n and not snapshot.finished:
+    """Answer in order up to ``n`` answers; at the full length, also finish the test."""
+    while snapshot.answered < n and snapshot.current_position is not None:
         snapshot = answer_current(service, snapshot, bank, correct=snapshot.answered % 3 != 0)
+    if snapshot.ready_to_finish and n >= TEST_LENGTH:
+        snapshot = service.finish(snapshot.record, abandon=False)
     return snapshot
 
 
@@ -90,17 +89,49 @@ def test_full_test_completes_scores_and_persists(env):
     assert bundle.n_correct == sum(1 for a in repo.answers(stored.session_id) if a.is_correct)
 
 
-def test_stage_end_requires_confirmation_and_then_locks_the_part(env):
+def test_a_part_is_served_in_full_and_answered_in_any_order(env):
+    service, repo, _, bank = env
+    snap = service.start(USER).snapshot
+    assert [p.position for p in snap.served] == list(range(10)) and snap.current_position == 0
+    for position in (9, 3, 0):
+        snap = answer_at(service, snap, bank, position)
+        assert snap.stage_completed is None and len(snap.served) == 10
+    assert snap.current_position == 1 and snap.answered == 3
+    for position in (1, 2, 4, 5, 6, 7):
+        snap = answer_at(service, snap, bank, position)
+    snap = answer_at(service, snap, bank, 8)  # the last missing answer routes the test
+    assert snap.stage_completed == 1 and len(snap.served) == 20 and snap.current_position == 10
+    stored = repo.answers(snap.record.session_id)
+    assert all(a.routed_correct == a.is_correct for a in stored)
+    assert all(p.editable for p in snap.served)
+
+
+def test_closed_parts_stay_editable_without_changing_later_items(env):
+    service, repo, _, bank = env
+    snap = run_to(service, service.start(USER).snapshot, bank, 15)
+    served = list(snap.state.selected)
+    first = snap.by_position[0]
+    snap = answer_at(service, snap, bank, 0, correct=not first.is_correct, ms=1000)
+    reloaded = service.snapshot(repo.get(snap.record.session_id))
+    assert reloaded.state.selected == served  # part 2 was routed with the answer part 1 had then
+    stored = repo.answers(snap.record.session_id)[0]
+    assert stored.is_correct is (not first.is_correct) and stored.routed_correct is first.is_correct
+    assert stored.changes == 1
+
+
+def test_finishing_needs_every_answer_and_answers_stay_editable_until_then(env):
     service, _, _, bank = env
-    snap = run_to(service, service.start(USER).snapshot, bank, 9)
-    with pytest.raises(StageConfirmationRequiredError) as info:
-        answer_current(service, snap, bank, confirm=False)
-    assert info.value.extensions == {"stage": 1, "first_position": 0, "last_position": 9, "ends_test": False}
+    snap = run_to(service, service.start(USER).snapshot, bank, TEST_LENGTH - 1)
+    assert not snap.ready_to_finish
+    with pytest.raises(InvalidStageTransitionError, match="not every question"):
+        service.finish(snap.record, abandon=False)
     snap = answer_current(service, snap, bank)
-    assert snap.stage_completed == 1 and snap.editable == range(10, 10)
-    first = snap.answers[0]
-    with pytest.raises(InvalidStageTransitionError, match="locked"):
-        service.answer(snap.record, position=0, item_id=first.item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1)
+    assert snap.ready_to_finish and snap.record.status == "in_progress" and snap.current_position is None
+    snap = answer_at(service, snap, bank, 2, correct=True)  # still editable, even in the first part
+    closed = service.finish(snap.record, abandon=False)
+    assert closed.record.status == "completed"
+    bundle = service.result(closed.record, lang="en")
+    assert bundle.result.complete and bundle.n_correct == sum(a.is_correct for a in closed.answers)
 
 
 def test_back_and_change_within_the_part_updates_state_and_storage(env):
@@ -109,7 +140,7 @@ def test_back_and_change_within_the_part_updates_state_and_storage(env):
     target = snap.answers[1]
     wrong = option_for(service, snap.record, bank, target.item_id, correct=not target.is_correct)
     snap = service.answer(snap.record, position=1, item_id=target.item_id, option_id=wrong, response_time_ms=2000)
-    assert snap.state.answers[1] is (not target.is_correct)
+    assert snap.by_position[1].is_correct is (not target.is_correct)
     stored = repo.answers(snap.record.session_id)[1]
     assert stored.changes == 1 and stored.response_time_s == target.response_time_s + 2.0
     assert repo.exposure_counts()[target.item_id] == 1
@@ -124,7 +155,7 @@ def test_changed_answers_survive_a_reload_with_the_same_items(env):
     snap = service.answer(snap.record, position=2, item_id=target.item_id, option_id=other, response_time_ms=1)
     reloaded = service.snapshot(repo.get(snap.record.session_id))
     assert reloaded.state.selected == snap.state.selected
-    assert reloaded.state.answers == snap.state.answers
+    assert reloaded.answers == snap.answers
     assert reloaded.current_item_id == snap.current_item_id
 
 
@@ -141,7 +172,7 @@ def test_result_uses_the_changed_answers(env):
                 option_id=option_for(service, snap.record, bank, a.item_id, correct=True),
                 response_time_ms=1,
             )
-    assert all(snap.state.answers[:3])
+    assert all(snap.by_position[pos].is_correct for pos in range(3))
 
 
 def test_future_positions_and_wrong_items_are_rejected(env):
@@ -149,7 +180,7 @@ def test_future_positions_and_wrong_items_are_rejected(env):
     snap = run_to(service, service.start(USER).snapshot, bank, 2)
     with pytest.raises(InvalidStageTransitionError, match="not been reached"):
         service.answer(
-            snap.record, position=5, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
+            snap.record, position=15, item_id=snap.current_item_id, option_id=UNSURE_OPTION_ID, response_time_ms=1
         )
     other = next(i.id for i in bank.items if i.id not in snap.state.selected)
     with pytest.raises(InvalidStageTransitionError):
@@ -326,7 +357,7 @@ def test_options_are_shuffled_per_session_with_session_bound_ids(env, real_bank)
     if a.current_item_id == b.current_item_id:
         ids_b = {o.id for o in service.question(b.record, b.current_item_id).options}
         assert not {o.id for o in view_a.options} & ids_b
-    assert view_a.is_current and view_a.editable is False and view_a.selected_option_id is None
+    assert view_a.is_current and view_a.editable is True and view_a.selected_option_id is None
 
 
 def test_resume_fails_cleanly_when_the_bank_lost_an_answered_item(env, real_bank):

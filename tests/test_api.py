@@ -64,21 +64,26 @@ def key_option(api, token: str, item_id: str, *, correct: bool) -> str:
     return next(o["id"] for o in q["options"] if (o["text"] == key) == correct)
 
 
-def answer(api, token, session, *, correct=True, confirm=True, position=None, item_id=None, option_id=None):
-    item_id = item_id or session["current_item_id"]
+def answer(api, token, session, *, correct=True, position=None, item_id=None, option_id=None):
+    position = session["current_position"] if position is None else position
+    item_id = item_id or session["positions"][position]["item_id"]
     body = {
-        "position": session["answered"] if position is None else position,
+        "position": position,
         "item_id": item_id,
         "option_id": option_id or key_option(api, token, item_id, correct=correct),
         "response_time_ms": 4000,
-        "confirm_stage_end": confirm,
     }
     return api.post("/api/test/answer", json=body, headers=auth(token))
 
 
 def run_to(api, token, session, n):
-    while session["answered"] < n and not session["finished"]:
+    """Answer in order up to ``n`` answers; at the full length, also finish the test."""
+    while session["answered"] < n and session["current_position"] is not None:
         r = answer(api, token, session, correct=session["answered"] % 3 != 0)
+        assert r.status_code == 200, r.text
+        session = r.json()
+    if session["ready_to_finish"] and n >= TEST_LENGTH:
+        r = api.post("/api/test/finish", json={"abandon": False}, headers=auth(token))
         assert r.status_code == 200, r.text
         session = r.json()
     return session
@@ -227,18 +232,25 @@ def test_questions_never_reveal_the_key_or_unserved_items(api):
     assert api.get("/api/test/question/NOPE-001", headers=auth(token)).status_code == 403
 
 
-def test_stage_end_needs_confirmation_then_locks_the_part(api):
+def test_parts_are_answered_in_any_order_and_nothing_locks(api):
     s = start(api)
-    token = s["token"]
-    session = run_to(api, token, s["session"], 9)
-    r = answer(api, token, session, confirm=False)
-    assert r.status_code == 409 and r.json()["code"] == "stage-confirmation-required"
-    assert r.json()["stage"] == 1 and r.json()["ends_test"] is False
-    session = answer(api, token, session).json()
-    assert session["stage_completed"] == 1 and session["editable_from"] == session["editable_to"] == 10
+    token, session = s["token"], s["session"]
+    assert len(session["positions"]) == 10 and session["current_position"] == 0
+    assert all(p["editable"] and not p["answered"] for p in session["positions"])
+    for position in [9, *range(9)]:  # the last question of the part first, then the rest
+        r = answer(api, token, session, position=position)
+        assert r.status_code == 200, r.text
+        session = r.json()
+    assert session["stage_completed"] == 1 and len(session["positions"]) == 20
+    assert session["current_stage"] == 2 and session["current_position"] == 10
     first = session["positions"][0]
-    locked = answer(api, token, session, position=0, item_id=first["item_id"], option_id="unsure")
-    assert locked.status_code == 409 and locked.json()["code"] == "invalid-stage-transition"
+    changed = answer(api, token, session, position=0, item_id=first["item_id"], option_id="unsure")
+    assert changed.status_code == 200 and changed.json()["positions"][:20] == session["positions"][:20]
+    unreached = answer(api, token, session, position=25, item_id=first["item_id"], option_id="unsure")
+    assert unreached.status_code == 409 and unreached.json()["code"] == "invalid-stage-transition"
+    early = api.post("/api/test/finish", json={"abandon": False}, headers=auth(token))
+    assert early.status_code == 409 and early.json()["answered"] == 10
+    assert "confirm_stage_end" not in json.dumps(api.get("/api/openapi.json").json()["components"])
 
 
 def test_back_and_change_within_the_part(api):

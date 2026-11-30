@@ -1,27 +1,26 @@
-/** State of each box in the 1..N question navigator (mirrors the server's editing rules). */
-export type BoxState = "current" | "answered" | "next" | "locked" | "upcoming";
+/** State of each box in the 1..N question navigator (mirrors the server's navigation rules). */
+export type BoxState = "current" | "answered" | "open" | "upcoming";
 
-export const CLICKABLE: ReadonlySet<BoxState> = new Set<BoxState>(["current", "answered", "next"]);
+/** Every served question can be opened; only later parts, not selected yet, cannot. */
+export const CLICKABLE: ReadonlySet<BoxState> = new Set<BoxState>(["current", "answered", "open"]);
 
 export interface NavigatorInput {
   length: number;
-  answered: number;
-  editableFrom: number;
-  editableTo: number;
+  /** The served positions, in order (the closed parts and the whole open part). */
+  served: readonly { answered: boolean }[];
   viewPos: number;
 }
 
-export function navigatorStates({ length, answered, editableFrom, editableTo, viewPos }: NavigatorInput): BoxState[] {
+export function navigatorStates({ length, served, viewPos }: NavigatorInput): BoxState[] {
   return Array.from({ length }, (_, i): BoxState => {
     if (i === viewPos) return "current";
-    if (i >= editableFrom && i < editableTo) return "answered";
-    if (i < answered) return "locked";
-    if (i === answered) return "next";
-    return "upcoming";
+    const position = served[i];
+    if (position === undefined) return "upcoming";
+    return position.answered ? "answered" : "open";
   });
 }
 
-/** Whether `position` may be shown: an editable earlier answer or the frontier. */
-export function canView(position: number, input: Omit<NavigatorInput, "viewPos" | "length">): boolean {
-  return position === input.answered || (position >= input.editableFrom && position < input.editableTo);
+/** Whether `position` may be shown: any served question. */
+export function canView(position: number, served: readonly unknown[]): boolean {
+  return position >= 0 && position < served.length;
 }

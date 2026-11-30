@@ -107,9 +107,9 @@ def get_question(item_id: str, record: SessionDep, container: ContainerDep) -> J
 @router.post(
     "/answer",
     response_model=SessionOut,
-    summary="Answer the current item, or change an answer within the current part",
+    summary="Answer any served item in any order, or change any earlier answer",
     responses={
-        409: {"description": "Locked or unreached position, stage confirmation required, or a concurrent change"},
+        409: {"description": "A position not reached yet, an item not served there, or a concurrent change"},
         412: {"description": "If-Match does not match the session version"},
     },
 )
@@ -125,7 +125,6 @@ def answer(
         item_id=body.item_id,
         option_id=body.option_id,
         response_time_ms=body.response_time_ms,
-        confirm_stage_end=body.confirm_stage_end,
         expected_version=version,
         play_count=body.play_count,
     )
@@ -150,7 +149,11 @@ def get_audio(item_id: str, record: SessionDep, container: ContainerDep) -> File
     )
 
 
-@router.post("/finish", response_model=SessionOut, summary="Close the test (abandon=true to stop early)")
+@router.post(
+    "/finish",
+    response_model=SessionOut,
+    summary="Close the test: after every question is answered, or with abandon=true to stop early",
+)
 def finish(body: FinishRequest, record: SessionDep, container: ContainerDep) -> JSONResponse:
     return _session_response(SessionOut.from_snapshot(container.tests.finish(record, abandon=body.abandon)))
 

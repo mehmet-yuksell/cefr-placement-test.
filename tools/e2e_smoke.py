@@ -3,10 +3,11 @@
     python tools/e2e_smoke.py --base-url http://localhost:3000 --screenshots docs/screenshots/web
 
 It walks the whole test-taker journey through the web frontend and the API:
-landing page and language switch, start, the part-end confirmation (and the
-"review" escape), the locked navigator boxes, going back and changing an
-answer, reloading mid-test, finishing, the result page and the PDF download,
-and a 375 px wide phone layout without horizontal scrolling.
+landing page and language switch, start, skipping a question and coming back,
+the next part opening without a lock, going back to an earlier part and
+changing an answer, reloading mid-test, the finish confirmation, the result
+page and the PDF download, and a 375 px wide phone layout without horizontal
+scrolling.
 Exit status 0 means every check passed.
 """
 
@@ -31,34 +32,18 @@ def counter(page: Page) -> str:
     return page.locator("form p[aria-live]").first.inner_text()
 
 
-def answer(page: Page, index: int = 0) -> None:
-    """Answer the question on screen; confirm the dialog when it ends a part."""
+def answer(page: Page, index: int | None = 0) -> None:
+    """Answer the question on screen (or skip it with index=None) and wait for the next one or a dialog."""
     before = counter(page)
-    number = int(before.split()[0])
-    # Read the navigator first: an open dialog hides the rest of the page from the accessibility tree.
-    ends_part = number in STAGE_ENDS and number == _frontier(page)
-    option(page, index).click()
+    if index is not None:
+        option(page, index).click()
     page.get_by_role("button", name=re.compile("İleri|Next")).click()
-    if ends_part:
-        dialog = page.get_by_role("dialog")
-        expect(dialog).to_be_visible()
-        dialog.get_by_role("button").last.click()
-    if "/result/" in page.url:
-        return
     page.wait_for_function(
-        "([before]) => !location.pathname.startsWith('/test') ||"
+        "([before]) => document.querySelector('[role=dialog]') !== null ||"
         " document.querySelector('form p[aria-live]')?.innerText !== before",
         arg=[before],
         timeout=10_000,
     )
-
-
-def _frontier(page: Page) -> int:
-    """1-based number of the first unanswered question (the dashed 'next' box, or the current one)."""
-    boxes = page.get_by_role("navigation").locator("button[data-state]")
-    states = boxes.evaluate_all("els => els.map(e => e.dataset.state)")
-    answered = sum(1 for s in states if s in ("answered", "locked"))
-    return answered + 1
 
 
 def run(base_url: str, shots: Path | None, headed: bool) -> None:
@@ -108,43 +93,45 @@ def run(base_url: str, shots: Path | None, headed: bool) -> None:
         page.keyboard.press("Enter")
         expect(page.locator("form p[aria-live]").first).to_contain_text("2")
 
+        # Skip question 2, answer the rest of part 1: the test comes back to the skipped question.
+        answer(page, None)
+        expect(page.locator("form p[aria-live]").first).to_contain_text("3")
         for _ in range(STAGE_ENDS[0] - 2):
             answer(page)
-        # Question 10 ends part 1: the dialog appears, and "review" keeps the part open.
-        option(page, 1).click()
-        page.get_by_role("button", name=re.compile("İleri")).click()
-        dialog = page.get_by_role("dialog")
-        expect(dialog).to_be_visible()
-        shot(page, "03-part-end-confirmation")
-        dialog.get_by_role("button", name=re.compile("Gözden")).click()
-        expect(dialog).to_be_hidden()
         nav = page.get_by_role("navigation")
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_enabled()
-        page.get_by_role("button", name=re.compile("İleri")).click()
-        dialog.get_by_role("button").last.click()
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_disabled()
+        expect(nav.get_by_role("button", name=re.compile(r"^Soru 2:"))).to_have_attribute("aria-current", "step")
+        expect(nav.get_by_role("button", name=re.compile(r"^Soru 11:"))).to_be_disabled()  # part 2 not open yet
+        shot(page, "03-skip-and-return")
+        # Its answer completes part 1: part 2 opens with no confirmation and nothing is locked.
+        answer(page, 1)
+        expect(page.get_by_role("dialog")).to_have_count(0)
         expect(nav.get_by_role("button", name=re.compile(r"^Soru 11:"))).to_have_attribute("aria-current", "step")
+        expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_enabled()
 
-        # Within part 2: answer two, go back one and change it.
-        answer(page, 0)
-        answer(page, 0)
-        page.get_by_role("button", name=re.compile("Geri")).click()
-        expect(page.locator("form p[aria-live]").first).to_contain_text("12")
+        # Back into part 1 (already routed) and change the answer given with the keyboard.
+        nav.get_by_role("button", name=re.compile(r"^Soru 1:")).click()
+        expect(page.locator("form p[aria-live]").first).to_contain_text("1 /")
         expect(option(page, 0)).to_be_checked()
         option(page, 2).click()
         page.get_by_role("button", name=re.compile("İleri")).click()
-        expect(page.locator("form p[aria-live]").first).to_contain_text("13")
-        nav.get_by_role("button", name=re.compile(r"^Soru 12:")).click()
+        expect(page.locator("form p[aria-live]").first).to_contain_text("2 /")
+        nav.get_by_role("button", name=re.compile(r"^Soru 1:")).click()
         expect(option(page, 2)).to_be_checked()
         shot(page, "04-back-and-change")
 
-        # A reload keeps the test (the answers live on the server).
+        # A reload keeps the test (the answers live on the server) and continues at the first open question.
         page.reload()
-        expect(page.locator("form p[aria-live]").first).to_contain_text("13")
-        expect(nav.get_by_role("button", name=re.compile(r"^Soru 12:"))).to_be_enabled()
+        expect(page.locator("form p[aria-live]").first).to_contain_text("11")
+        expect(nav.get_by_role("button", name=re.compile(r"^Soru 1:"))).to_be_enabled()
 
-        while "/result/" not in page.url:
+        # Answer everything; then the finish confirmation appears.
+        while page.get_by_role("dialog").count() == 0:
             answer(page, 1)
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Bütün soruları cevapladınız")
+        shot(page, "12-finish-confirmation")
+        dialog.get_by_role("button", name="Testi bitir").click()
+        page.wait_for_url("**/result/**")
         expect(page.get_by_role("heading", level=1)).to_be_visible()
         expect(page.get_by_text(re.compile(r"\d+/100")).first).to_be_visible()
         shot(page, "05-result")

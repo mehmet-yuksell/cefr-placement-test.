@@ -89,17 +89,10 @@ class SessionClosedError(PlacementDomainError):
 
 
 class InvalidStageTransitionError(PlacementDomainError):
-    """An answer for a position that is locked, not yet reached or mismatched."""
+    """An answer for a position not reached yet or holding another item, or finishing too early."""
 
     code = "invalid-stage-transition"
     title = "This answer is not allowed at this point of the test"
-
-
-class StageConfirmationRequiredError(InvalidStageTransitionError):
-    """The answer would end a stage (locking its answers) without confirmation."""
-
-    code = "stage-confirmation-required"
-    title = "Finishing this part needs confirmation"
 
 
 class InvalidAnswerError(PlacementDomainError):

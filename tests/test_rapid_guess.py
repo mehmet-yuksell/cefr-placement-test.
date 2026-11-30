@@ -116,20 +116,19 @@ def service_for(tmp_path, real_bank, mode):
 
 def take_test(service, real_bank, *, fast_every: int, fast_ms: int = 300, slow_ms: int = 9000):
     snap = service.start(device("speedy@example.com")).snapshot
-    while not snap.finished:
+    while snap.current_position is not None:
         item = real_bank.get(snap.current_item_id)
         view = service.question(snap.record, item.id)
         option = view.options[snap.answered % 4].id
         ms = fast_ms if snap.answered % fast_every == 0 else slow_ms
         snap = service.answer(
             snap.record,
-            position=snap.answered,
+            position=snap.current_position,
             item_id=item.id,
             option_id=option,
             response_time_ms=ms,
-            confirm_stage_end=True,
         )
-    return snap
+    return service.finish(snap.record, abandon=False)
 
 
 @pytest.mark.parametrize("mode", ["off", "flag", "exclude"])
@@ -188,4 +187,16 @@ def test_migration_backfills_first_view_time_only_for_unchanged_answers(tmp_path
     unchanged, changed = SqlSessionRepository(engine).answers("old")
     assert unchanged.first_response_time_s == unchanged.response_time_s == 3.0
     assert changed.first_response_time_s is None  # the first-view time of a changed answer is unknown
+    engine.dispose()
+
+
+def test_migration_freezes_the_routing_answers_of_existing_sessions(tmp_path):
+    """Before free navigation a part's answers were locked when it ended, so their correctness routed the test."""
+    path = tmp_path / "legacy.db"
+    with sqlite3.connect(path) as conn:
+        conn.executescript(LEGACY_SCHEMA)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    upgrade_database(engine)
+    stored = SqlSessionRepository(engine).answers("old")
+    assert stored and all(a.routed_correct is a.is_correct for a in stored)
     engine.dispose()

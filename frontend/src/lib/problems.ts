@@ -28,7 +28,7 @@ export function errorMessage(error: unknown, t: I18n["t"]): string {
     case "precondition-failed":
       return t("err_conflict");
     case "invalid-stage-transition":
-      return t("err_locked");
+      return t("err_unreached");
     case "session-unrecoverable":
       return t("resume_failed");
     case "permission-denied":

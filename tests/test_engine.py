@@ -155,13 +155,54 @@ def test_guards(big_bank):
     assert engine.stage_of(engine.new_test(big_bank, seed=1), 27) == 3
 
 
-def test_replay_rebuilds_the_same_test(big_bank):
+def test_fill_stage_selects_what_answering_one_by_one_would(big_bank):
+    for seed in (1, 7, 21):
+        original = run(big_bank, knows_up_to(0.3), seed=seed)
+        state = engine.new_test(big_bank, seed=seed)
+        engine.fill_stage(state, big_bank)
+        assert state.selected == original.selected[:10] and state.answers == []
+        for pos in range(10):
+            engine.record_answer(state, big_bank, state.selected[pos], original.answers[pos])
+        engine.fill_stage(state, big_bank)
+        assert state.selected == original.selected[:20]
+
+
+def routing(state, upto):
+    return {pos: (state.selected[pos], state.answers[pos]) for pos in range(upto)}
+
+
+def test_replay_stages_rebuilds_closed_parts_and_selects_the_open_one(big_bank):
     original = run(big_bank, knows_up_to(0.3), seed=21)
-    answers = list(zip(original.selected[:15], original.answers[:15]))
-    rebuilt = engine.replay(big_bank, answers, seed=21, mode="adaptive")
-    assert rebuilt.selected[:15] == original.selected[:15]
-    assert engine.current_item(rebuilt, big_bank).id == original.selected[15]
-    assert engine.replay(big_bank, [("B1-CLZ-999", True)], seed=21, mode="adaptive") is None
+    rebuilt = engine.replay_stages(big_bank, routing(original, 15), seed=21, mode="adaptive")
+    assert rebuilt.selected == original.selected[:20]  # the whole open part is served
+    assert rebuilt.answers == original.answers[:10]  # only closed parts are recorded
+    assert not rebuilt.finished
+    complete = engine.replay_stages(big_bank, routing(original, 28), seed=21, mode="adaptive")
+    assert complete.finished and complete.selected == original.selected and complete.answers == original.answers
+
+
+def test_the_open_part_may_be_answered_in_any_order_with_gaps(big_bank):
+    original = run(big_bank, knows_up_to(0.3), seed=21)
+    answers = {**routing(original, 10), **{p: (original.selected[p], original.answers[p]) for p in (19, 12, 17)}}
+    rebuilt = engine.replay_stages(big_bank, answers, seed=21, mode="adaptive")
+    assert rebuilt.selected == original.selected[:20] and len(rebuilt.answers) == 10
+    assert not engine.stage_closed(rebuilt, set(answers))
+    assert engine.stage_closed(rebuilt, set(answers) | set(range(10, 20)))
+
+
+def test_a_closed_part_routes_with_the_answers_it_had(big_bank):
+    original = run(big_bank, knows_up_to(0.3), seed=21)
+    flipped = {pos: (item_id, not correct) for pos, (item_id, correct) in routing(original, 10).items()}
+    other = engine.replay_stages(big_bank, flipped, seed=21, mode="adaptive")
+    assert other.selected[:10] == original.selected[:10]
+    assert other.selected[10:20] != original.selected[10:20]  # routing answers decide the next part
+
+
+def test_replay_stages_rejects_items_that_do_not_match(big_bank):
+    original = run(big_bank, knows_up_to(0.3), seed=21)
+    assert engine.replay_stages(big_bank, {0: ("B1-CLZ-999", True)}, seed=21, mode="adaptive") is None
+    beyond = {**routing(original, 5), 25: (original.selected[25], True)}  # a later part is not served yet
+    assert engine.replay_stages(big_bank, beyond, seed=21, mode="adaptive") is None
 
 
 @pytest.mark.parametrize("theta", [-1.5, 0.5, 1.5])
@@ -175,7 +216,7 @@ def test_real_bank_gives_five_attempts_without_repeats(real_bank, theta):
         seen.update(dict.fromkeys(state.selected, attempt))
 
 
-# ---- Going back within a part ----------------------------------------------------------
+# ---- Free navigation ---------------------------------------------------------------------
 
 
 def answer_n(bank, n, answer=None, **kwargs):
@@ -187,28 +228,6 @@ def answer_n(bank, n, answer=None, **kwargs):
     return state
 
 
-def test_editable_range_covers_only_the_current_part(big_bank):
-    assert engine.editable_range(answer_n(big_bank, 0, seed=1)) == range(0)
-    assert engine.editable_range(answer_n(big_bank, 3, seed=1)) == range(3)
-    assert engine.editable_range(answer_n(big_bank, 10, seed=1)) == range(10, 10)  # part 1 just locked
-    assert engine.editable_range(answer_n(big_bank, 13, seed=1)) == range(10, 13)
-    assert engine.editable_range(answer_n(big_bank, 25, seed=1)) == range(20, 25)
-    assert engine.editable_range(run(big_bank, knows_up_to(0.0), seed=1)) == range(0)  # finished
-    assert engine.stage_start(answer_n(big_bank, 0, seed=1), 27) == 20
-
-
-def test_change_answer_updates_only_that_answer(big_bank):
-    state = answer_n(big_bank, 13, seed=2)
-    before = (list(state.selected), list(state.targets), list(state.events))
-    old = state.answers[11]
-    engine.change_answer(state, big_bank, 11, not old)
-    assert state.answers[11] is (not old)
-    assert (state.selected, state.targets, state.events) == before
-    for bad in (9, 0, 13, 14, -1):  # previous part, not yet answered, nonsense
-        with pytest.raises(ValueError):
-            engine.change_answer(state, big_bank, bad, True)
-
-
 def test_changing_answers_inside_a_part_never_changes_its_items(big_bank):
     flip = {2, 5, 8}
     a = answer_n(big_bank, 10, seed=4)
@@ -217,28 +236,3 @@ def test_changing_answers_inside_a_part_never_changes_its_items(big_bank):
         item = engine.current_item(b, big_bank)
         engine.record_answer(b, big_bank, item.id, knows_up_to(0.0)(item) ^ (pos in flip))
     assert a.selected[:10] == b.selected[:10]
-
-
-def test_replay_after_changed_answers_rebuilds_the_same_test(big_bank):
-    state = answer_n(big_bank, 15, seed=6)
-    engine.change_answer(state, big_bank, 11, not state.answers[11])
-    engine.change_answer(state, big_bank, 14, not state.answers[14])
-    rebuilt = engine.replay(big_bank, list(zip(state.selected[:15], state.answers)), seed=6, mode="adaptive")
-    assert rebuilt.answers == state.answers
-    assert rebuilt.selected[:15] == state.selected[:15]
-    assert engine.current_item(rebuilt, big_bank).id == engine.current_item(state, big_bank).id
-
-
-def test_no_going_back_when_early_stop_is_on(big_bank):
-    state = answer_n(big_bank, 3, seed=1, early_stop=True)
-    assert engine.editable_range(state) == range(0)
-    with pytest.raises(ValueError):
-        engine.change_answer(state, big_bank, 1, True)
-
-
-def test_fixed_form_follows_the_same_rule(big_bank):
-    state = answer_n(big_bank, 12, seed=1, mode="fixed")
-    assert engine.editable_range(state) == range(10, 12)
-    engine.change_answer(state, big_bank, 10, False)
-    with pytest.raises(ValueError):
-        engine.change_answer(state, big_bank, 9, False)

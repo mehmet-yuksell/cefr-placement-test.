@@ -115,7 +115,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer the current item, or change an answer within the current part */
+        /** Answer any served item in any order, or change any earlier answer */
         post: operations["answer_api_test_answer_post"];
         delete?: never;
         options?: never;
@@ -149,7 +149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close the test (abandon=true to stop early) */
+        /** Close the test: after every question is answered, or with abandon=true to stop early */
         post: operations["finish_api_test_finish_post"];
         delete?: never;
         options?: never;
@@ -385,11 +385,6 @@ export interface components {
             option_id: string;
             /** Response Time Ms */
             response_time_ms: number;
-            /**
-             * Confirm Stage End
-             * @default false
-             */
-            confirm_stage_end: boolean;
             /**
              * Play Count
              * @description Times the item's recording was played (listening items).
@@ -768,20 +763,22 @@ export interface components {
             stage_sizes: number[];
             /** Answered */
             answered: number;
-            /** Current Position */
+            /**
+             * Current Position
+             * @description First unanswered served position (where to continue), or null.
+             */
             current_position: number | null;
             /** Current Item Id */
             current_item_id: string | null;
-            /** Current Stage */
-            current_stage: number;
-            /** Editable From */
-            editable_from: number;
             /**
-             * Editable To
-             * @description Exclusive end of the editable range of positions.
+             * Current Stage
+             * @description The open part: its questions are all served and may be answered in any order.
              */
-            editable_to: number;
-            /** Positions */
+            current_stage: number;
+            /**
+             * Positions
+             * @description Every served position; unserved ones belong to later parts.
+             */
             positions: components["schemas"]["PositionOut"][];
             /** Time Spent S */
             time_spent_s: number;
@@ -795,11 +792,16 @@ export interface components {
              * Format: date-time
              */
             idle_expires_at: string;
+            /**
+             * Ready To Finish
+             * @description Every question is answered; finish to see the result.
+             */
+            ready_to_finish: boolean;
             /** Finished */
             finished: boolean;
             /**
              * Stage Completed
-             * @description Set when this request just completed a part.
+             * @description Set when this request completed a part (and so opened the next one).
              */
             stage_completed?: number | null;
         };
@@ -1181,7 +1183,7 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOut"];
                 };
             };
-            /** @description Locked or unreached position, stage confirmation required, or a concurrent change */
+            /** @description A position not reached yet, an item not served there, or a concurrent change */
             409: {
                 headers: {
                     [name: string]: unknown;

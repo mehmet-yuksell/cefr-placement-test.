@@ -183,7 +183,6 @@ def advance_to_listening(api, token, session):
                 "item_id": q["item_id"],
                 "option_id": q["options"][0]["id"],
                 "response_time_ms": 5000,
-                "confirm_stage_end": True,
             },
         ).json()
 
@@ -205,7 +204,6 @@ def test_audio_is_served_and_plays_are_limited_by_the_server(api):
         "item_id": q["item_id"],
         "option_id": q["options"][1]["id"],
         "response_time_ms": 7000,
-        "confirm_stage_end": True,
     }
     refused = api.post("/api/test/answer", headers=auth(token), json={**body, "play_count": MAX_AUDIO_PLAYS + 1})
     assert refused.status_code == 422 and refused.json()["code"] == "play-limit-exceeded"
@@ -293,7 +291,6 @@ def test_audio_passage_transcripts_are_never_sent_with_the_question(api, listeni
                 "item_id": q["item_id"],
                 "option_id": q["options"][0]["id"],
                 "response_time_ms": 5000,
-                "confirm_stage_end": True,
                 "play_count": 1 if q["has_audio"] else None,
             },
         ).json()

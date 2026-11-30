@@ -471,3 +471,34 @@ from 6 and 7 as "remove the email, add an optional Google sign-in" and implement
   `….apps.googleusercontent.com` client id). README has the Google Cloud Console steps.
 - **Existing data.** Old records keep their email-based hashes. No new identity can match them, so returning users
   start a fresh no-repeat history and old unfinished tests cannot be resumed; the answers stay for calibration.
+
+## Free navigation: no locked parts (ADR 0010)
+
+The request: "kilitleri kaldır, kilitli bölüm olmasın, birisi istediği soruya istediği zaman geçebilsin". Asked
+before building, the owner chose "adaptive, unlocked" over a fixed linear form and over "backwards only".
+
+- **A whole part is served when it opens** (`engine.fill_stage`). Reason: selection inside a part never depends on
+  answers, so this shows exactly the items the one-by-one flow would have shown. Evidence: the default simulation
+  (`--n 2000 --seed 42`) and both persona run-throughs (`docs/run_through_{tr,en}.md`) are byte-for-byte unchanged.
+- **The next part opens when every question of the current one is answered**, without a confirmation. Reason: later
+  parts do not exist before the ability is re-estimated; asking "are you sure?" made sense only while the part then
+  locked.
+- **Routing is frozen per part** in `responses.routed_correct` (migration 0006, set in the same transaction as the
+  closing answer). Reason: the session is rebuilt from its answers on every request; replaying with changed answers
+  would choose different later items and make the session unrecoverable. Existing rows are backfilled with
+  `is_correct`, which is exact because their parts were locked.
+- **The score uses the final answers.** Reason: EAP is valid whatever route the items came by; the user's last choice
+  is the answer.
+- **Finishing is an explicit step** once everything is answered (`ready_to_finish`, "Testi bitir" with a confirmation
+  that answers cannot change afterwards). Reason: answering the last question must not end the test while every
+  answer is meant to stay editable. "Testi bitir" in the header finishes normally when everything is answered and
+  abandons otherwise.
+- **"Next" without a choice skips** the question; after the last question of the open part the screen returns to the
+  first unanswered one, and when a part opens it jumps to that part's first question.
+- **Removed:** `confirm_stage_end`, `editable_from`/`editable_to`, the `stage-confirmation-required` problem, the
+  engine's `editable_range`, `change_answer`, `stage_start` and ordered `replay` (replaced by `replay_stages`), and
+  the texts about locking. The navigator states are now current / answered / open / upcoming.
+- **Considered and not done:** a fully answered test that times out is still recorded as `timeout` (the idle sweep
+  is one bulk SQL update that does not score). The front end prompts to finish as soon as everything is answered.
+- **Known risk:** deliberately failing a part to get easier items and then correcting it (the Wainer strategy) is
+  possible and not flagged. A possible follow-up is a flag when many routed answers change after their part closed.

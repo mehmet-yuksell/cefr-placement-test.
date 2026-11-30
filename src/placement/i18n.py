@@ -490,16 +490,17 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "unsure_label": "Emin değilim",
         "back_button": "Geri",
         "review_button": "Gözden geçir",
-        "finish_stage_button": "Bölümü bitir",
         "finish_test_button": "Testi bitir",
-        "confirm_stage": "Bu bölümü bitiriyorsun; {a}–{b}. sorulara artık dönemeyeceksin.",
-        "confirm_test": "Testi bitiriyorsun; cevapların artık değiştirilemeyecek.",
+        "confirm_test": (
+            "Bütün soruları cevapladınız. Testi bitirip sonucunuzu görmek ister misiniz? Bitirdikten sonra cevaplar "
+            "değiştirilemez."
+        ),
+        "ready_note": "Bütün soruları cevapladınız. İsterseniz cevaplarınızı gözden geçirin, sonra testi bitirin.",
         "nav_label": "Sorular",
         "nav_answered": "Soru {n}: cevaplandı, değiştirilebilir",
         "nav_current": "Soru {n}: şu an ekranda",
-        "nav_next": "Soru {n}: sıradaki soru",
-        "nav_locked": "Soru {n}: kilitli, bölümü bitti",
-        "nav_upcoming": "Soru {n}: henüz gelmedi",
+        "nav_open": "Soru {n}: henüz cevaplanmadı",
+        "nav_upcoming": "Soru {n}: bu bölüm bitince açılır",
         "unsure_note": "«Emin değilim» yanlış sayılır; tahmin etmek şans eseri doğru çıkabilir.",
         "type_cloze": "Boşluk doldurma",
         "type_error_id": "Hatayı bulun",
@@ -509,10 +510,19 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "stage_1": "Isınma",
         "stage_2": "Uyarlama",
         "stage_3": "İnce ayar",
-        "stage_toast_2": "Isınma bitti; {a}–{b}. soruların cevapları kilitlendi. Sorular artık seviyenize göre seçiliyor.",
-        "stage_toast_3": "Uyarlama bitti; {a}–{b}. soruların cevapları kilitlendi. Son bölüm: iki seviye arasındaki sınırı netleştiriyoruz.",
+        "stage_toast_2": (
+            "Isınma bitti; {a}–{b}. sorular açıldı ve seviyenize göre seçildi. Önceki cevaplarınızı yine "
+            "değiştirebilirsiniz."
+        ),
+        "stage_toast_3": (
+            "Uyarlama bitti; son bölüm ({a}–{b}) açıldı: iki seviye arasındaki sınırı netleştiriyoruz. Önceki "
+            "cevaplarınızı yine değiştirebilirsiniz."
+        ),
         "timer_label": "Süre",
-        "no_back_note": "Bu bölümdeki sorulara dönebilirsin; bölüm bitince cevaplar kilitlenir.",
+        "no_back_note": (
+            "Sorular arasında istediğiniz gibi gezinebilir, soru atlayabilir ve cevaplarınızı test bitene kadar "
+            "değiştirebilirsiniz. Bir bölümün bütün soruları cevaplanınca sonraki bölüm açılır."
+        ),
         "result_eyebrow": "Tahmini CEFR seviyeniz",
         "result_correct": "{c} / {n} doğru",
         "result_time": "{minutes} dk {seconds} sn",
@@ -591,16 +601,17 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "unsure_label": "I'm not sure",
         "back_button": "Back",
         "review_button": "Review answers",
-        "finish_stage_button": "Finish this part",
         "finish_test_button": "Finish the test",
-        "confirm_stage": "You are finishing this part; you will not be able to return to questions {a}–{b}.",
-        "confirm_test": "You are finishing the test; your answers can no longer be changed.",
+        "confirm_test": (
+            "You have answered every question. Finish the test and see your result? Answers cannot be changed "
+            "after that."
+        ),
+        "ready_note": "You have answered every question. Review your answers if you like, then finish the test.",
         "nav_label": "Questions",
         "nav_answered": "Question {n}: answered, can be changed",
         "nav_current": "Question {n}: on screen now",
-        "nav_next": "Question {n}: next question",
-        "nav_locked": "Question {n}: locked, its part is finished",
-        "nav_upcoming": "Question {n}: not reached yet",
+        "nav_open": "Question {n}: not answered yet",
+        "nav_upcoming": "Question {n}: opens when this part is done",
         "unsure_note": "“I'm not sure” counts as wrong; a guess might be right by luck.",
         "type_cloze": "Fill the gap",
         "type_error_id": "Find the error",
@@ -610,10 +621,18 @@ _WEB_STRINGS: dict[str, dict[str, str]] = {
         "stage_1": "Warm-up",
         "stage_2": "Adapt",
         "stage_3": "Fine-tune",
-        "stage_toast_2": "Warm-up done; answers to questions {a}–{b} are now locked. Questions are now chosen for your level.",
-        "stage_toast_3": "Adapt done; answers to questions {a}–{b} are now locked. Last part: sharpening the boundary between two levels.",
+        "stage_toast_2": (
+            "Warm-up done; questions {a}–{b} are open, chosen for your level. You can still change earlier answers."
+        ),
+        "stage_toast_3": (
+            "Adapt done; the last part ({a}–{b}) is open: sharpening the boundary between two levels. You can still "
+            "change earlier answers."
+        ),
         "timer_label": "Time",
-        "no_back_note": "You can go back to questions in this part; answers lock when the part ends.",
+        "no_back_note": (
+            "Move between questions freely, skip any of them and change answers until you finish the test. The next "
+            "part opens when every question of this part is answered."
+        ),
         "result_eyebrow": "Your estimated CEFR level",
         "result_correct": "{c} / {n} correct",
         "result_time": "{minutes} min {seconds} s",
@@ -643,7 +662,6 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "close_button": "Kapat",
         "copy_button": "Kopyala",
         "copied": "Kopyalandı",
-        "confirm_stage_title": "Bölümü bitir",
         "confirm_test_title": "Testi bitir",
         "quit_confirm_title": "Testi şimdi bitirmek istiyor musunuz?",
         "quit_confirm_button": "Evet, bitir",
@@ -653,7 +671,7 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "err_session_lost": "Bu tarayıcıda devam eden bir test bulunamadı.",
         "err_rate_limited": "Çok fazla deneme yapıldı. Lütfen {s} saniye sonra tekrar deneyin.",
         "err_conflict": "Test başka bir sekmede değişti; güncel hâli yüklendi.",
-        "err_locked": "Bu soru kilitlendi: bölümü bitti.",
+        "err_unreached": "Bu soru henüz açılmadı; önce bu bölümdeki soruları cevaplayın.",
         "err_result_missing": "Bu sonuç bulunamadı ya da bu tarayıcıdan görüntülenemiyor.",
         "admin_logout": "Çıkış yap",
         "admin_prev": "Önceki",
@@ -684,7 +702,6 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "close_button": "Close",
         "copy_button": "Copy",
         "copied": "Copied",
-        "confirm_stage_title": "Finish this part",
         "confirm_test_title": "Finish the test",
         "quit_confirm_title": "Finish the test now?",
         "quit_confirm_button": "Yes, finish",
@@ -694,7 +711,7 @@ _APP_STRINGS: dict[str, dict[str, str]] = {
         "err_session_lost": "No test in progress was found in this browser.",
         "err_rate_limited": "Too many attempts. Please try again in {s} seconds.",
         "err_conflict": "The test changed in another tab; the current state has been loaded.",
-        "err_locked": "This question is locked: its part has ended.",
+        "err_unreached": "This question is not open yet; answer the questions of this part first.",
         "err_result_missing": "This result was not found or cannot be viewed from this browser.",
         "admin_logout": "Sign out",
         "admin_prev": "Previous",
@@ -758,9 +775,10 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "Önceki sorulara dönebilir miyim?",
             (
-                "Evet, içinde bulunduğun bölümün içinde. Test üç bölümden oluşur (10 / 10 / 8 soru). Bir bölüm bitince "
-                "seviyen yeniden hesaplanır ve sonraki sorular buna göre seçilir; bu yüzden biten bölümün cevapları "
-                "kilitlenir. Bölüm sonunda «İleri»ye bastığında senden onay istenir."
+                "Evet, istediğiniz zaman. Test üç bölümden oluşur (10 / 10 / 8 soru). Bir bölümün sorularını "
+                "istediğiniz sırayla cevaplayabilir, atlayıp sonra dönebilirsiniz. Bölümün bütün soruları "
+                "cevaplanınca seviyeniz yeniden tahmin edilir ve sonraki bölüm buna göre seçilir. Önceki cevaplarınızı "
+                "test bitene kadar değiştirebilirsiniz; puan son cevaplarınızdan hesaplanır."
             ),
         ),
         (
@@ -819,9 +837,10 @@ FAQ: dict[str, tuple[tuple[str, str], ...]] = {
         (
             "Can I go back to earlier questions?",
             (
-                "Yes, within the part you are in. The test has three parts (10 / 10 / 8 questions). When a part ends, "
-                "your level is re-estimated and the next questions are chosen from it, so that part's answers lock. "
-                "You are asked to confirm before a part ends."
+                "Yes, at any time. The test has three parts (10 / 10 / 8 questions). You can answer a part's "
+                "questions in any order and skip and come back. When every question of a part is answered, your level "
+                "is re-estimated and the next part is chosen from it. You can change earlier answers until you finish; "
+                "the score uses your final answers."
             ),
         ),
         (

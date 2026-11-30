@@ -7,7 +7,7 @@ Each persona answers like a simulated learner with a fixed true ability
 (A2-like theta = -1.5, B2-like 0.5, C1-like 1.5): an item is answered
 correctly with the 3PL probability for that ability, using a fixed seed.
 Every request goes through the API exactly as the web frontend sends it
-(start, question, answer with part confirmation, result card as Markdown).
+(start, question, answer, finish, result card as Markdown).
 
 Without ``--base-url`` the API runs in process on a temporary SQLite database
 with ``PLACEMENT_SEED`` fixed, so the output is reproducible; with it, a running
@@ -56,7 +56,7 @@ def run_persona(client: httpx.Client, name: str, theta: float, lang: str, seed: 
     token = started.json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     session = started.json()["session"]
-    while not session["finished"]:
+    while session["current_position"] is not None:
         item = bank.get(session["current_item_id"])
         question = client.get(f"/api/test/question/{item.id}", headers=headers).json()
         correct = rng.random() < p_correct(theta, item.difficulty_b, item.discrimination_a, item.guessing_c)
@@ -66,15 +66,15 @@ def run_persona(client: httpx.Client, name: str, theta: float, lang: str, seed: 
             "/api/test/answer",
             headers=headers,
             json={
-                "position": session["answered"],
+                "position": session["current_position"],
                 "item_id": item.id,
                 "option_id": option_id,
                 "response_time_ms": 5000,
-                "confirm_stage_end": True,
             },
         )
         response.raise_for_status()
         session = response.json()
+    client.post("/api/test/finish", headers=headers, json={"abandon": False}).raise_for_status()
     sid = session["session_id"]
     result = client.get(f"/api/test/result/{sid}", params={"lang": lang}, headers=headers).json()
     markdown = client.get(f"/api/test/result/{sid}/markdown", params={"lang": lang}, headers=headers)
