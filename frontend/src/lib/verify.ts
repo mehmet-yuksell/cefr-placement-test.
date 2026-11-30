@@ -7,9 +7,10 @@
 import type { Lang } from "@/i18n/core";
 
 import type { Verified } from "./api";
+import { apiOrigin } from "./origin";
 
 const SHARE_ID = /^[A-Za-z0-9_-]{38}$/;
-const API_ORIGIN = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
+const API_ORIGIN = apiOrigin();
 
 export function isShareId(value: string): boolean {
   return SHARE_ID.test(value);

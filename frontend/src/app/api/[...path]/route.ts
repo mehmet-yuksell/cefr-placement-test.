@@ -7,9 +7,11 @@
  */
 import type { NextRequest } from "next/server";
 
+import { apiOrigin } from "@/lib/origin";
+
 export const dynamic = "force-dynamic";
 
-const API_ORIGIN = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
+const API_ORIGIN = apiOrigin();
 const TIMEOUT_MS = 15_000;
 const REQUEST_HEADERS = ["accept", "authorization", "content-type", "if-match", "x-request-id", "x-forwarded-for"];
 const RESPONSE_HEADERS = [

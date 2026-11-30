@@ -20,7 +20,11 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
 
     # Storage. SQLite is fine for one node; use PostgreSQL for more than one replica.
-    database_url: str = f"sqlite:///{(DATA_DIR / 'placement.db').as_posix()}"
+    # DATABASE_URL is what hosted Postgres integrations (Neon on Vercel) inject; postgres:// URLs are normalised.
+    database_url: str = Field(
+        default=f"sqlite:///{(DATA_DIR / 'placement.db').as_posix()}",
+        validation_alias=AliasChoices("PLACEMENT_DATABASE_URL", "DATABASE_URL"),
+    )
     database_pool_size: int = Field(default=5, ge=1, le=100)
     auto_migrate: bool = False
     # The validated item bank (JSON files). Containers set this explicitly.
@@ -60,7 +64,9 @@ class Settings(BaseSettings):
     proxy_hops: int = Field(default=0, ge=0, le=5)
     rate_limit_per_minute: int = Field(default=30, ge=0)
     # Shared rate-limit windows for all replicas (redis://host:6379/0). Unset: per-process memory.
-    redis_url: SecretStr | None = None
+    redis_url: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("PLACEMENT_REDIS_URL", "REDIS_URL", "KV_URL")
+    )
     metrics_enabled: bool = True
     # Optional Google sign-in: the OAuth 2.0 web client id (…apps.googleusercontent.com). Unset: no Google button.
     google_client_id: str | None = Field(
@@ -75,6 +81,15 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value is not None and value.get_secret_value() else None
+
+    @field_validator("database_url")
+    @classmethod
+    def _sqlalchemy_url(cls, value: str) -> str:
+        # Hosting providers hand out libpq URLs; SQLAlchemy needs the driver named (psycopg 3).
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
 
     @field_validator("google_client_id")
     @classmethod

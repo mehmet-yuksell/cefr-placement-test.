@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ToastProvider } from "@/components/Toast";
 import { I18nProvider } from "@/i18n";
+import { publicBaseUrl } from "@/lib/origin";
 
 // Self-hosted variable fonts (no CDN): Inter for text, JetBrains Mono for codes and shortcuts.
 import "@fontsource-variable/inter";
@@ -12,7 +13,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   // Absolute base for OpenGraph image URLs (shared results): set PUBLIC_BASE_URL to the public address.
-  metadataBase: new URL(process.env.PUBLIC_BASE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(publicBaseUrl()),
   title: "İngilizce Seviye Testi · English Placement Test",
   description: "CEFR-aligned adaptive English placement test (A1–C2) in about 15 minutes.",
   robots: { index: false },

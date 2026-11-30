@@ -1,0 +1,19 @@
+# Files never uploaded by `vercel deploy` (local state, secrets, build output, caches).
+.venv/
+**/node_modules/
+frontend/.next/
+data/placement.db
+data/placement.db-*
+data/secret.key
+data/runtime/
+.env
+.env.*
+!.env.example
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+**/__pycache__/
+docs/screenshots/
+GOREV_PROMPTU.md

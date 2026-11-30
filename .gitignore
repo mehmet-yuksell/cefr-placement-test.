@@ -10,5 +10,7 @@ data/placement.db-*
 data/secret.key
 data/runtime/
 .env
+.env.*
+!.env.example
 .mypy_cache/
 src/*.egg-info/

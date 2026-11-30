@@ -538,3 +538,27 @@ cost was measured again before building (adaptive 62.5% exact / 99.1% within one
 - **The web container's port is not published in production** (`ports: !reset []`): a direct port would let
   clients bypass Caddy and forge `X-Forwarded-For`.
 - HSTS without `includeSubDomains`, so other subdomains of the owner's domain are not forced onto HTTPS.
+
+## Vercel: site and API in one project
+
+The owner chose "everything on Vercel" over "site on Vercel, API on a server".
+
+- **Vercel Services** (`vercel.json`, beta, available on every plan): `web` is the Next.js app in `frontend/`,
+  `api` is the FastAPI app, and top-level rewrites send `/api/*` to the API with the path unchanged. Reason: one
+  domain and one public edge. With two separate projects the site's proxy would call the API across Vercel's edge,
+  which overwrites `X-Forwarded-For` with the caller's address, so every visitor would share one rate-limit bucket.
+  In one deployment the browser's request reaches the API directly, and `PLACEMENT_PROXY_HOPS=1` reads the address
+  Vercel sets. Not yet checked on a live deployment; check Redis keys after the first deploy.
+- **`vercel_app.py` at the repository root** puts `src` first on the import path before creating the app. Reason:
+  Vercel's docs do not say whether a src-layout project is installed as a package, and importing from the checkout
+  also keeps the data paths (item bank) pointing at the deployed files. The in-process idle sweep is off there
+  (a frozen function cannot run it); idle sessions still close when they are next touched.
+- **`DATABASE_URL`, `REDIS_URL` and `KV_URL` are accepted** as fallbacks for the `PLACEMENT_*` names, and
+  `postgres://` URLs are rewritten to `postgresql+psycopg://`. Reason: the Neon and Upstash integrations inject
+  those names, so connecting a store needs no copying of secrets.
+- **Migrations are run by hand** with the unpooled Neon URL (`placement-api migrate`), not at cold start or in the
+  build. Reason: concurrent cold starts would race on the DDL, and a build step would migrate production from
+  preview builds too.
+- **Server-side calls from the site** (the `/verify` page and its OpenGraph image) default to the production domain
+  (`VERCEL_PROJECT_PRODUCTION_URL`) when `API_ORIGIN` is not set; `PUBLIC_BASE_URL` falls back the same way.
+- `.vercelignore` keeps the local database, key file, `.venv`, `node_modules` and build output out of CLI uploads.
